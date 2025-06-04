@@ -37,8 +37,8 @@ The project builds a hierarchical network topology with:
 
 1. Clone the repository:
    ```bash
-   git clone https://github.com/yourusername/dash-network-project.git
-   cd dash-network-project
+   git clone https://github.com/uslanozan/Mininet-Ryu-SE3506.git
+   cd Mininet-Ryu-SE3506
    ```
 
 2. Ensure the Big Buck Bunny DASH dataset exists at `/home/mininet/flowMeMaybe/bbb_30fps`
