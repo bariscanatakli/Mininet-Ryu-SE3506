@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>DASH Network Project</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.2.3/dist/css/bootstrap.min.css">
+    <style>
+        body {
+            padding-top: 70px;
+        }
+        .jumbotron {
+            padding: 2rem;
+            margin-bottom: 2rem;
+            background-color: #e9ecef;
+            border-radius: .3rem;
+        }
+        .card {
+            margin-bottom: 20px;
+        }
+        .video-info {
+            background-color: #f8f9fa;
+            padding: 15px;
+            border-radius: 5px;
+            margin-bottom: 20px;
+        }
+        .resolution-tag {
+            display: inline-block;
+            padding: 5px 10px;
+            margin: 3px;
+            border-radius: 3px;
+            font-size: 0.8em;
+            font-weight: bold;
+        }
+        .resolution-320 {
+            background-color: #ffeeba;
+            color: #856404;
+        }
+        .resolution-480 {
+            background-color: #d6d8d9;
+            color: #1b1e21;
+        }
+        .resolution-640 {
+            background-color: #c3e6cb;
+            color: #155724;
+        }
+        .network-topology {
+            width: 100%;
+            max-width: 800px;
+            margin: 0 auto;
+            display: block;
+        }
+    </style>
+</head>
+<body>
+    <nav class="navbar navbar-expand-lg navbar-dark bg-primary fixed-top">
+        <div class="container">
+            <a class="navbar-brand" href="index.html">DASH Network Project</a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="navbarNav">
+                <ul class="navbar-nav">
+                    <li class="nav-item">
+                        <a class="nav-link active" href="index.html">Home</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="simple_player.html">Simple Player</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="enhanced_player.html">Enhanced Player</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="network_stats.html">Network Stats</a>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container">
+        <div class="jumbotron">
+            <h1 class="display-4">DASH Video Streaming in SDN</h1>
+            <p class="lead">This project demonstrates Dynamic Adaptive Streaming over HTTP (DASH) in a Software-Defined Network environment.</p>
+            <hr class="my-4">
+            <p>Choose one of the players below to start streaming Big Buck Bunny with adaptive quality based on network conditions.</p>
+        </div>
+
+        <div class="row">
+            <div class="col-md-6">
+                <div class="card">
+                    <div class="card-header">Simple Player</div>
+                    <div class="card-body">
+                        <h5 class="card-title">Basic DASH Player</h5>
+                        <p class="card-text">A minimalist DASH player that streams video content with adaptive bitrate selection.</p>
+                        <a href="simple_player.html" class="btn btn-primary">Open Simple Player</a>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-6">
+                <div class="card">
+                    <div class="card-header">Enhanced Player</div>
+                    <div class="card-body">
+                        <h5 class="card-title">Advanced DASH Player</h5>
+                        <p class="card-text">An enhanced player with real-time monitoring and statistics display.</p>
+                        <a href="enhanced_player.html" class="btn btn-primary">Open Enhanced Player</a>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="row mt-4">
+            <div class="col-md-12">
+                <div class="card">
+                    <div class="card-header">Network Statistics</div>
+                    <div class="card-body">
+                        <h5 class="card-title">Real-time Network Monitoring</h5>
+                        <p class="card-text">View detailed statistics about the network performance and video streaming quality.</p>
+                        <a href="network_stats.html" class="btn btn-primary">View Network Stats</a>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="row mt-4">
+            <div class="col-md-12">
+                <div class="card">
+                    <div class="card-header">Big Buck Bunny Video Information</div>
+                    <div class="card-body">
+                        <div class="row">
+                            <div class="col-md-4">
+                                <img src="https://peach.blender.org/wp-content/uploads/bbb-splash.png" alt="Big Buck Bunny" class="img-fluid rounded">
+                            </div>
+                            <div class="col-md-8">
+                                <h5>Big Buck Bunny - DASH Format</h5>
+                                <p>This is the Big Buck Bunny animation, encoded in DASH format with multiple quality levels.</p>
+                                
+                                <div class="video-info">
+                                    <h6>Available Quality Levels:</h6>
+                                    <div>
+                                        <span class="resolution-tag resolution-320">320x180 @ 400 kbps</span>
+                                        <span class="resolution-tag resolution-480">480x270 @ 600 kbps</span>
+                                        <span class="resolution-tag resolution-640">640x360 @ 800 kbps</span>
+                                        <span class="resolution-tag resolution-640">640x360 @ 1000 kbps</span>
+                                    </div>
+                                    <p class="mt-2 mb-0 small">The DASH player will automatically switch between these quality levels based on your network conditions.</p>
+                                </div>
+                                
+                                <p><strong>Duration:</strong> ~10 minutes</p>
+                                <p><strong>Frame Rate:</strong> 30fps</p>
+                                <p><strong>Source:</strong> <a href="https://peach.blender.org/" target="_blank">Blender Foundation</a></p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="row mt-4">
+            <div class="col-md-12">
+                <div class="card">
+                    <div class="card-header">Network Topology</div>
+                    <div class="card-body">
+                        <h5 class="card-title">Current Network Setup</h5>
+                        <p>The current network consists of:</p>
+                        <ul>
+                            <li>3 client hosts with different bandwidth characteristics:
+                                <ul>
+                                    <li><strong>h1:</strong> High bandwidth (10 Mbps, 5ms delay)</li>
+                                    <li><strong>h2:</strong> Medium bandwidth (5 Mbps, 10ms delay)</li>
+                                    <li><strong>h3:</strong> Low bandwidth (2 Mbps, 20ms delay)</li>
+                                </ul>
+                            </li>
+                            <li>1 video streaming server (50 Mbps connection)</li>
+                            <li>3 OpenFlow switches in a hierarchical topology</li>
+                            <li>1 Ryu controller implementing QoS for video traffic</li>
+                            <li>NAT for external access to the video server</li>
+                        </ul>
+                        <svg class="network-topology" viewBox="0 0 500 300" xmlns="http://www.w3.org/2000/svg">
+                            <!-- Server -->
+                            <rect x="420" y="140" width="60" height="30" fill="#c3e6cb" stroke="#155724" />
+                            <text x="450" y="160" text-anchor="middle" font-size="12">Server</text>
+                            
+                            <!-- Switches -->
+                            <circle cx="250" cy="150" r="25" fill="#d6d8d9" stroke="#1b1e21" />
+                            <text x="250" y="155" text-anchor="middle" font-size="12">S1</text>
+                            
+                            <circle cx="150" cy="150" r="20" fill="#d6d8d9" stroke="#1b1e21" />
+                            <text x="150" y="155" text-anchor="middle" font-size="12">S2</text>
+                            
+                            <circle cx="350" cy="150" r="20" fill="#d6d8d9" stroke="#1b1e21" />
+                            <text x="350" y="155" text-anchor="middle" font-size="12">S3</text>
+                            
+                            <!-- Clients -->
+                            <rect x="20" y="90" width="40" height="25" fill="#bee5eb" stroke="#0c5460" />
+                            <text x="40" y="107" text-anchor="middle" font-size="12">h1</text>
+                            
+                            <rect x="20" y="150" width="40" height="25" fill="#bee5eb" stroke="#0c5460" />
+                            <text x="40" y="167" text-anchor="middle" font-size="12">h2</text>
+                            
+                            <rect x="20" y="210" width="40" height="25" fill="#bee5eb" stroke="#0c5460" />
+                            <text x="40" y="227" text-anchor="middle" font-size="12">h3</text>
+                            
+                            <!-- NAT -->
+                            <rect x="230" y="50" width="40" height="25" fill="#ffeeba" stroke="#856404" />
+                            <text x="250" y="67" text-anchor="middle" font-size="12">NAT</text>
+                            
+                            <!-- Controller -->
+                            <rect x="230" y="250" width="40" height="25" fill="#f5c6cb" stroke="#721c24" />
+                            <text x="250" y="267" text-anchor="middle" font-size="12">Ryu</text>
+                            
+                            <!-- Links -->
+                            <line x1="60" y1="102.5" x2="130" y2="150" stroke="#000" />
+                            <line x1="60" y1="162.5" x2="130" y2="150" stroke="#000" />
+                            <line x1="60" y1="222.5" x2="130" y2="150" stroke="#000" />
+                            <line x1="170" y1="150" x2="225" y2="150" stroke="#000" />
+                            <line x1="275" y1="150" x2="330" y2="150" stroke="#000" />
+                            <line x1="370" y1="150" x2="420" y2="155" stroke="#000" />
+                            <line x1="250" y1="75" x2="250" y2="125" stroke="#000" />
+                            <line x1="250" y1="175" x2="250" y2="250" stroke="#000" stroke-dasharray="5,5" />
+                            
+                            <!-- Labels -->
+                            <text x="90" y="90" font-size="10">10Mbps</text>
+                            <text x="90" y="145" font-size="10">5Mbps</text>
+                            <text x="90" y="205" font-size="10">2Mbps</text>
+                            <text x="200" y="145" font-size="10">20Mbps</text>
+                            <text x="300" y="145" font-size="10">20Mbps</text>
+                            <text x="390" y="145" font-size="10">50Mbps</text>
+                        </svg>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <footer class="bg-light py-3 mt-4">
+        <div class="container text-center">
+            <p class="text-muted mb-0">DASH Network Project - Software-Defined Networking</p>
+        </div>
+    </footer>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.2.3/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>
