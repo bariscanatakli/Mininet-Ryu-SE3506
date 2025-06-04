@@ -105,8 +105,7 @@ class VideoStreamingNetwork:
             
             # Start HTTP server on the server host
             info('*** Starting HTTP server on server\n')
-            self.server.cmd('cd /home/mininet/flowMeMaybe/dash_network_project && python3 -m http.server 8000 &')
-            time.sleep(2)  # Give server time to start
+            self.server.cmd('cd /home/mininet/flowMeMaybe/dash_network_project/Mininet-Ryu-SE3506 && python3 -m http.server 8000 &')
         except Exception as e:
             info(f'*** Error configuring network: {str(e)}\n')
             traceback.print_exc()

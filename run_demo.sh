@@ -1,6 +1,5 @@
 #!/bin/bash
-# filepath: /home/mininet/flowMeMaybe/dash_network_project/run_demo.sh
-# DASH Network Demo runner script
+# filepath: /home/mininet/flowMeMaybe/dash_network_project/Mininet-Ryu-SE3506/run_demo.sh
 
 GREEN='\033[0;32m'
 BLUE='\033[0;34m'
@@ -40,16 +39,16 @@ if [ ! -d "/home/mininet/flowMeMaybe/bbb_30fps" ]; then
   exit 1
 fi
 
-# Create project directory if it doesn't exist
-if [ ! -d "/home/mininet/flowMeMaybe/dash_network_project" ]; then
-  echo -e "${YELLOW}Creating project directory...${NC}"
-  mkdir -p /home/mininet/flowMeMaybe/dash_network_project
+# Create necessary directories
+if [ ! -d "./dash.js" ]; then
+  echo -e "${YELLOW}Creating js directory...${NC}"
+  mkdir -p ./dash.js
 fi
 
-# Copy dash.all.debug.js to project directory if needed
-if [ ! -f "/home/mininet/flowMeMaybe/dash_network_project/dash.all.debug.js" ]; then
+# Copy dash.all.debug.js if needed
+if [ ! -f "./dash.all.debug.js" ]; then
   echo -e "${YELLOW}Copying DASH.js player library...${NC}"
-  cp /home/mininet/flowMeMaybe/dash.all.debug.js /home/mininet/flowMeMaybe/dash_network_project/ 2>/dev/null
+  cp /home/mininet/flowMeMaybe/dash.all.debug.js ./dash.all.debug.js 2>/dev/null
   if [ $? -ne 0 ]; then
     echo -e "${RED}Error: Could not copy dash.all.debug.js file${NC}"
     exit 1
@@ -62,10 +61,9 @@ sudo mn -c > /dev/null 2>&1
 sudo pkill -f ryu-manager > /dev/null 2>&1
 sudo pkill -f "python3 -m http.server 8000" > /dev/null 2>&1
 
-# Start the Ryu controller
+# Start the Ryu controller - STAYING IN THE CURRENT DIRECTORY
 echo -e "${YELLOW}Starting Ryu controller...${NC}"
-cd /home/mininet/flowMeMaybe/dash_network_project
-ryu-manager --verbose ryu_controller.py > ryu_controller.log 2>&1 &
+ryu-manager --verbose ./ryu_controller.py > ryu_controller.log 2>&1 &
 controller_pid=$!
 
 # Wait for controller to initialize
@@ -80,9 +78,9 @@ else
     exit 1
 fi
 
-# Start the network topology with more verbose output
+# Start the network topology with more verbose output - USE RELATIVE PATH
 echo -e "${YELLOW}Starting network topology...${NC}"
-sudo python3 network_topology.py 2>&1 | tee network_output.log
+sudo python3 ./network_topology.py 2>&1 | tee network_output.log
 exit_code=${PIPESTATUS[0]}
 
 if [ $exit_code -ne 0 ]; then
