@@ -9,26 +9,23 @@
     <style>
         body {
             padding-top: 70px;
+            background-color: #f4f4f4;
         }
-        #videoContainer {
-            max-width: 100%;
-            margin: 0 auto;
+        .player-container {
+            max-width: 800px;
+            margin: 20px auto;
+            background-color: #fff;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 0 10px rgba(0,0,0,0.1);
         }
         video {
             width: 100%;
+            border-radius: 4px;
         }
-        .stats {
-            font-size: 0.9em;
+        .controls {
             margin-top: 15px;
-        }
-        .log-window {
-            height: 200px;
-            overflow-y: scroll;
-            background-color: #f8f9fa;
-            font-family: monospace;
-            padding: 10px;
-            border: 1px solid #ddd;
-            font-size: 0.9em;
+            text-align: center;
         }
     </style>
 </head>
@@ -59,164 +56,61 @@
     </nav>
 
     <div class="container">
-        <h1 class="mb-4">Simple DASH Player</h1>
-        
-        <div class="row">
-            <div class="col-lg-8">
-                <div id="videoContainer" class="mb-3">
-                    <video id="videoPlayer" controls></video>
-                </div>
-                
-                <div class="card mb-3">
-                    <div class="card-header">Video Selection</div>
-                    <div class="card-body">
-                        <select id="videoSelect" class="form-select mb-3">
-                            <option value="/bbb_30fps/bbb_30fps.mpd">Big Buck Bunny (Local)</option>
-                            <option value="https://dash.akamaized.net/akamai/bbb_30fps/bbb_30fps.mpd">Big Buck Bunny (Akamai)</option>
-                            <option value="https://dash.akamaized.net/envivio/EnvivioDash3/manifest.mpd">Envivio Test Stream</option>
-                        </select>
-                        <button id="loadButton" class="btn btn-primary">Load Selected Video</button>
-                    </div>
+        <div class="player-container">
+            <h2 class="text-center mb-4">Simple DASH Video Player</h2>
+            <div>
+                <video id="videoPlayer" controls></video>
+            </div>
+            <div class="controls">
+                <div class="input-group mb-3">
+                    <input type="text" id="mpdUrl" class="form-control" value="/bbb_30fps/bbb_30fps.mpd" placeholder="Enter MPD URL">
+                    <button id="loadVideoButton" class="btn btn-success">Load Video</button>
                 </div>
             </div>
-            
-            <div class="col-lg-4">
-                <div class="card mb-3">
-                    <div class="card-header">Current Stats</div>
-                    <div class="card-body">
-                        <div class="stats">
-                            <p><strong>Video Bitrate:</strong> <span id="videoBitrate">-</span> kbps</p>
-                            <p><strong>Buffer Level:</strong> <span id="bufferLevel">-</span> seconds</p>
-                            <p><strong>Resolution:</strong> <span id="resolution">-</span></p>
-                            <p><strong>Frame Rate:</strong> <span id="framerate">-</span> fps</p>
-                        </div>
-                    </div>
-                </div>
-                
-                <div class="card">
-                    <div class="card-header">Event Log</div>
-                    <div class="card-body p-0">
-                        <div id="logWindow" class="log-window"></div>
-                    </div>
-                </div>
+             <div class="alert alert-info" role="alert">
+                This player uses the default MPD from the load balancer or a URL specified via query parameter. Ensure the network is running.
             </div>
         </div>
     </div>
 
     <script>
         document.addEventListener("DOMContentLoaded", function() {
-            var videoPlayer = document.getElementById('videoPlayer');
-            var videoSelect = document.getElementById('videoSelect');
-            var loadButton = document.getElementById('loadButton');
-            var logWindow = document.getElementById('logWindow');
-            var player;
-            
-            // Function to update stats
-            function updateStats() {
-                if (!player) return;
-                
-                var dashMetrics = player.getDashMetrics();
-                var streamInfo = player.getActiveStream().getStreamInfo();
-                
-                if (dashMetrics && streamInfo) {
-                    try {
-                        // Get current buffer level
-                        var bufferLevel = dashMetrics.getCurrentBufferLevel("video");
-                        document.getElementById("bufferLevel").textContent = bufferLevel ? bufferLevel.toFixed(2) : "-";
-                        
-                        // Get current video bitrate
-                        var quality = player.getQualityFor("video");
-                        var videoTrackInfo = player.getBitrateInfoListFor("video");
-                        
-                        if (videoTrackInfo && videoTrackInfo[quality]) {
-                            var bitrate = videoTrackInfo[quality].bitrate / 1000;
-                            document.getElementById("videoBitrate").textContent = Math.round(bitrate);
-                            
-                            // Get current resolution
-                            var width = videoTrackInfo[quality].width;
-                            var height = videoTrackInfo[quality].height;
-                            document.getElementById("resolution").textContent = width + "x" + height;
-                            
-                            // Get framerate
-                            document.getElementById("framerate").textContent = videoTrackInfo[quality].frameRate || "30";
-                        }
-                    } catch (e) {
-                        console.error("Error updating stats:", e);
-                    }
-                }
+            var video = document.getElementById('videoPlayer');
+            var loadButton = document.getElementById('loadVideoButton');
+            var mpdUrlInput = document.getElementById('mpdUrl');
+            var player = dashjs.MediaPlayer().create();
+
+            function getQueryParam(param) {
+                var searchParams = new URLSearchParams(window.location.search);
+                return searchParams.get(param);
             }
-            
-            // Log messages to the log window
-            function logMessage(message) {
-                var time = new Date().toLocaleTimeString();
-                var logEntry = document.createElement('div');
-                logEntry.textContent = time + ': ' + message;
-                logWindow.appendChild(logEntry);
-                logWindow.scrollTop = logWindow.scrollHeight;
-            }
-            
-            // Load the selected video
+
             function loadVideo() {
-                var videoUrl = videoSelect.value;
-                
-                // Reset the player if it already exists
-                if (player) {
-                    player.reset();
+                var url = mpdUrlInput.value;
+                if (!url) {
+                    alert("Please enter an MPD URL.");
+                    return;
                 }
-                
-                // Create new player instance
-                player = dashjs.MediaPlayer().create();
-                
-                // Add event listeners
-                player.on(dashjs.MediaPlayer.events.QUALITY_CHANGE_RENDERED, function(e) {
-                    logMessage("Quality changed to index: " + e.newQuality);
-                    updateStats();
-                });
-                
-                player.on(dashjs.MediaPlayer.events.BUFFER_LEVEL_STATE_CHANGED, function(e) {
-                    logMessage("Buffer level state changed: " + e.state);
-                });
-                
-                player.on(dashjs.MediaPlayer.events.ERROR, function(e) {
-                    logMessage("Error: " + e.error.message);
-                });
-                
-                player.on(dashjs.MediaPlayer.events.MANIFEST_LOADED, function() {
-                    logMessage("Manifest loaded successfully");
-                });
-                
-                // Initialize player
-                player.initialize(videoPlayer, videoUrl, true);
-                player.setAutoPlay(true);
-                
-                // Set up ABR strategy
-                player.updateSettings({
-                    'streaming': {
-                        'abr': {
-                            'useDefaultABRRules': true,
-                            'ABRStrategy': 'abrDynamic',
-                            'bandwidthSafetyFactor': 0.9,
-                            'useBufferOccupancyABR': true
-                        },
-                        'buffer': {
-                            'bufferToKeep': 30,
-                            'bufferPruningInterval': 30,
-                            'stableBufferTime': 15
-                        }
-                    }
-                });
-                
-                logMessage("Video loaded: " + videoUrl);
-                
-                // Start stats update interval
-                setInterval(updateStats, 1000);
+                // Ensure player is initialized before attaching to view or loading source
+                if (!player.isReady()) {
+                    player.initialize(); // Initialize if not already
+                }
+                player.attachView(video); // Attach view before setting source
+                player.attachSource(url);
+                player.play(); // Autoplay
+                console.log("Attempting to load: " + url);
             }
-            
-            // Event listener for the load button
+
             loadButton.addEventListener('click', loadVideo);
             
-            // Load the default video on page load
-            loadVideo();
+            // Check for MPD URL from query parameter
+            var mpdFromQuery = getQueryParam('mpd');
+            if (mpdFromQuery) {
+                mpdUrlInput.value = decodeURIComponent(mpdFromQuery);
+            }
+            
+            // Automatically load the video (either default or from query param) when the page loads
+            loadVideo(); 
         });
     </script>
 

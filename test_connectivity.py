@@ -1,52 +1,102 @@
 #!/usr/bin/env python3
-# filepath: /home/mininet/flowMeMaybe/dash_network_project/test_connectivity.py
 
-from mininet.net import Mininet
-from mininet.node import Controller, OVSSwitch
-from mininet.cli import CLI
-from mininet.log import setLogLevel
+import subprocess
+import time
 
-def simpleTest():
-    net = Mininet(controller=Controller, switch=OVSSwitch)
-    
-    # Add controller
-    c0 = net.addController('c0')
-    
-    # Add switches
-    s1 = net.addSwitch('s1')
-    s2 = net.addSwitch('s2')
-    s3 = net.addSwitch('s3')
-    
-    # Add hosts
-    h1 = net.addHost('h1', ip='10.0.0.1/24')
-    h2 = net.addHost('h2', ip='10.0.0.2/24')
-    h3 = net.addHost('h3', ip='10.0.0.3/24')
-    server = net.addHost('server', ip='10.0.0.100/24')
-    
-    # Add links
-    # Connect hosts to switches
-    net.addLink(h1, s2)
-    net.addLink(h2, s2)
-    net.addLink(h3, s2)
-    net.addLink(server, s3)
-    
-    # Connect switches to each other
-    net.addLink(s1, s2)
-    net.addLink(s1, s3)
-    
-    # Start network
-    net.start()
-    
-    # Test connectivity
-    print("*** Testing connectivity")
-    net.pingAll()
-    
-    # Start CLI
-    CLI(net)
-    
-    # Clean up
-    net.stop()
+# Define hosts to test
+# These IPs should match your Mininet setup
+HOSTS_TO_PING = {
+    "h2": "10.0.0.2",
+    "h3": "10.0.0.3",
+    "lb": "10.0.0.100",
+    "server1": "10.0.0.101",
+    "server2": "10.0.0.102",
+    "server3": "10.0.0.103",
+    "nat_gw": "10.0.0.254" # Default gateway
+}
 
-if __name__ == '__main__':
-    setLogLevel('info')
-    simpleTest()
+# Define HTTP endpoints to test (from h1)
+HTTP_ENDPOINTS = {
+    "Load Balancer": "http://10.0.0.100:8000/",
+    "Server 1": "http://10.0.0.101:8000/",
+    "Server 2": "http://10.0.0.102:8000/",
+    "Server 3": "http://10.0.0.103:8000/"
+}
+
+def check_ping(host_ip, host_name):
+    """Pings a host and returns True if successful, False otherwise."""
+    print(f"Pinging {host_name} ({host_ip})... ", end="")
+    try:
+        # Ping with 2 packets, timeout of 1 second for each
+        command = ["ping", "-c", "2", "-W", "1", host_ip]
+        result = subprocess.run(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=5)
+        if result.returncode == 0:
+            print("✓ Success")
+            return True
+        else:
+            print(f"✗ Failed (return code: {result.returncode})")
+            # print(f"Stderr: {result.stderr.decode().strip()}")
+            return False
+    except subprocess.TimeoutExpired:
+        print("✗ Failed (timeout)")
+        return False
+    except Exception as e:
+        print(f"✗ Failed (Error: {e})")
+        return False
+
+def check_http(url, service_name):
+    """Checks HTTP connectivity to a URL using wget and returns True if successful."""
+    print(f"Checking HTTP for {service_name} ({url})... ", end="")
+    try:
+        # wget with quiet mode, output to /dev/null, timeout 5s, 1 retry
+        command = ["wget", "-q", "-O", "/dev/null", "--timeout=5", "--tries=1", url]
+        result = subprocess.run(command, timeout=10)
+        if result.returncode == 0:
+            print("✓ Success")
+            return True
+        else:
+            print(f"✗ Failed (wget return code: {result.returncode})")
+            return False
+    except subprocess.TimeoutExpired:
+        print("✗ Failed (timeout)")
+        return False
+    except Exception as e:
+        print(f"✗ Failed (Error: {e})")
+        return False
+
+def main():
+    print("=== Basic Network Connectivity Test ===")
+    print("(Run this script from a Mininet host, e.g., h1: h1 python3 ./test_connectivity.py)\n")
+
+    all_pings_ok = True
+    print("\n--- PING Tests ---")
+    for name, ip in HOSTS_TO_PING.items():
+        if not check_ping(ip, name):
+            all_pings_ok = False
+        time.sleep(0.1) # Small delay
+
+    if all_pings_ok:
+        print("\n✓ All ping tests passed.")
+    else:
+        print("\n✗ Some ping tests failed.")
+
+    all_http_ok = True
+    print("\n--- HTTP Tests ---")
+    for name, url in HTTP_ENDPOINTS.items():
+        if not check_http(url, name):
+            all_http_ok = False
+        time.sleep(0.1) # Small delay
+    
+    if all_http_ok:
+        print("\n✓ All HTTP tests passed.")
+    else:
+        print("\n✗ Some HTTP tests failed.")
+
+    print("\n=== Connectivity Test Complete ===")
+    if all_pings_ok and all_http_ok:
+        print("✓ Overall network connectivity appears GOOD.")
+    else:
+        print("✗ Some connectivity issues detected.")
+
+if __name__ == "__main__":
+    main()
