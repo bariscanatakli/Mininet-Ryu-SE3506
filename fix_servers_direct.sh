@@ -40,7 +40,7 @@ for i in 1 2 3; do
 EOF"
 
   # Symlink video content
-  $SERVER_HOST bash -c "ln -sf /home/mininet/flowMeMaybe/bbb_30fps $SERVER_DOC_ROOT/bbb_30fps"
+  $SERVER_HOST bash -c "ln -sf /home/mininet/flowMeMaybe/dash_network_project/Mininet-Ryu-SE3506/bbb_30fps $SERVER_DOC_ROOT/bbb_30fps"
 
   # Restart HTTP service in the correct directory
   echo "Restarting HTTP service on $SERVER_HOST..."

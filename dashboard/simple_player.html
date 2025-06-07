@@ -1,119 +1,118 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Simple DASH Player</title>
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.2.3/dist/css/bootstrap.min.css">
-    <script src="dash.all.debug.js"></script>
     <style>
         body {
-            padding-top: 70px;
-            background-color: #f4f4f4;
+            font-family: Arial, sans-serif;
+            margin: 0;
+            padding: 20px;
+            background-color: #f5f5f5;
         }
-        .player-container {
-            max-width: 800px;
-            margin: 20px auto;
-            background-color: #fff;
+        .container {
+            max-width: 1000px;
+            margin: 0 auto;
+            background: white;
             padding: 20px;
             border-radius: 8px;
-            box-shadow: 0 0 10px rgba(0,0,0,0.1);
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
         }
         video {
             width: 100%;
-            border-radius: 4px;
+            height: auto;
+            background-color: #000;
         }
         .controls {
+            margin-top: 20px;
+            padding: 15px;
+            background-color: #ecf0f1;
+            border-radius: 4px;
+        }
+        .btn {
+            padding: 8px 16px;
+            margin: 5px;
+            background-color: #3498db;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+        .btn:hover {
+            background-color: #2980b9;
+        }
+        .info {
             margin-top: 15px;
-            text-align: center;
+            font-size: 14px;
+            color: #666;
         }
     </style>
 </head>
 <body>
-    <nav class="navbar navbar-expand-lg navbar-dark bg-primary fixed-top">
-        <div class="container">
-            <a class="navbar-brand" href="index.html">DASH Network Project</a>
-            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
-                <span class="navbar-toggler-icon"></span>
-            </button>
-            <div class="collapse navbar-collapse" id="navbarNav">
-                <ul class="navbar-nav">
-                    <li class="nav-item">
-                        <a class="nav-link" href="index.html">Home</a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link active" href="simple_player.html">Simple Player</a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link" href="enhanced_player.html">Enhanced Player</a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link" href="network_stats.html">Network Stats</a>
-                    </li>
-                </ul>
-            </div>
-        </div>
-    </nav>
-
     <div class="container">
-        <div class="player-container">
-            <h2 class="text-center mb-4">Simple DASH Video Player</h2>
-            <div>
-                <video id="videoPlayer" controls></video>
-            </div>
-            <div class="controls">
-                <div class="input-group mb-3">
-                    <input type="text" id="mpdUrl" class="form-control" value="/bbb_30fps/bbb_30fps.mpd" placeholder="Enter MPD URL">
-                    <button id="loadVideoButton" class="btn btn-success">Load Video</button>
-                </div>
-            </div>
-             <div class="alert alert-info" role="alert">
-                This player uses the default MPD from the load balancer or a URL specified via query parameter. Ensure the network is running.
-            </div>
+        <h1>Simple DASH Player</h1>
+        <video id="videoPlayer" controls>
+            Your browser does not support the video element.
+        </video>
+        
+        <div class="controls">
+            <button class="btn" onclick="loadVideo()">Load DASH Stream</button>
+            <button class="btn" onclick="window.location.href='/'">Back to Dashboard</button>
+        </div>
+        
+        <div class="info">
+            <h3>Player Information:</h3>
+            <p><strong>MPD URL:</strong> <span id="mpdUrl">Not loaded</span></p>
+            <p><strong>Status:</strong> <span id="status">Ready</span></p>
+            <p><strong>Current Server:</strong> Load balanced</p>
         </div>
     </div>
 
     <script>
-        document.addEventListener("DOMContentLoaded", function() {
-            var video = document.getElementById('videoPlayer');
-            var loadButton = document.getElementById('loadVideoButton');
-            var mpdUrlInput = document.getElementById('mpdUrl');
-            var player = dashjs.MediaPlayer().create();
-
-            function getQueryParam(param) {
-                var searchParams = new URLSearchParams(window.location.search);
-                return searchParams.get(param);
-            }
-
-            function loadVideo() {
-                var url = mpdUrlInput.value;
-                if (!url) {
-                    alert("Please enter an MPD URL.");
-                    return;
-                }
-                // Ensure player is initialized before attaching to view or loading source
-                if (!player.isReady()) {
-                    player.initialize(); // Initialize if not already
-                }
-                player.attachView(video); // Attach view before setting source
-                player.attachSource(url);
-                player.play(); // Autoplay
-                console.log("Attempting to load: " + url);
-            }
-
-            loadButton.addEventListener('click', loadVideo);
-            
-            // Check for MPD URL from query parameter
-            var mpdFromQuery = getQueryParam('mpd');
-            if (mpdFromQuery) {
-                mpdUrlInput.value = decodeURIComponent(mpdFromQuery);
-            }
-            
-            // Automatically load the video (either default or from query param) when the page loads
-            loadVideo(); 
+    function loadVideo() {
+        const videoElement = document.getElementById('videoPlayer');
+        const urlParams = new URLSearchParams(window.location.search);
+        const mpdPath = urlParams.get('mpd') || '/video/bbb_30fps/bbb_30fps.mpd';
+        const mpdUrl = mpdPath.startsWith('http') ? mpdPath : window.location.origin + mpdPath;
+        
+        // Load DASH.js from CDN if not already loaded
+        if (typeof dashjs === 'undefined') {
+            const script = document.createElement('script');
+            script.src = 'https://cdn.dashjs.org/latest/dash.all.min.js';
+            script.onload = function() {
+                // Initialize player after DASH.js is loaded
+                initPlayer(videoElement, mpdUrl);
+            };
+            document.head.appendChild(script);
+        } else {
+            initPlayer(videoElement, mpdUrl);
+        }
+    }
+    
+    function initPlayer(videoElement, mpdUrl) {
+        const player = dashjs.MediaPlayer().create();
+        player.initialize(videoElement, mpdUrl, true);
+        
+        // Add error handling
+        player.on("error", function(e) {
+            console.error("DASH.js Error:", e);
+            document.querySelector('.info').innerHTML = 
+                `<p style="color:red">Error loading video: ${e.error}</p>`;
         });
-    </script>
-
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.2.3/dist/js/bootstrap.bundle.min.js"></script>
+        
+        // Log success
+        player.on("canPlay", function() {
+            console.log("Video can now be played");
+            document.querySelector('.info').innerHTML = 
+                `<p style="color:green">Video loaded successfully</p>`;
+        });
+    }
+    
+    // Auto-load if MPD parameter is provided
+    window.onload = function() {
+        loadVideo();
+    };
+</script>
 </body>
 </html>

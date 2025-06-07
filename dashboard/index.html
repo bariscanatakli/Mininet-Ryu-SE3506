@@ -1,197 +1,109 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>DASH Network Project</title>
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.2.3/dist/css/bootstrap.min.css">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DASH Streaming Network Dashboard</title>
     <style>
         body {
-            padding-top: 70px;
+            font-family: Arial, sans-serif;
+            margin: 0;
+            padding: 20px;
+            background-color: #f5f5f5;
         }
-        .jumbotron {
-            padding: 2rem;
-            margin-bottom: 2rem;
-            background-color: #e9ecef;
-            border-radius: .3rem;
+        .header {
+            text-align: center;
+            background-color: #2c3e50;
+            color: white;
+            padding: 20px;
+            border-radius: 8px;
+            margin-bottom: 30px;
+        }
+        .dashboard-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 20px;
+            max-width: 1200px;
+            margin: 0 auto;
         }
         .card {
-            margin-bottom: 20px;
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            text-align: center;
         }
-        .video-info {
-            background-color: #f8f9fa;
-            padding: 15px;
-            border-radius: 5px;
-            margin-bottom: 20px;
+        .card h3 {
+            color: #2c3e50;
+            margin-top: 0;
         }
-        .resolution-tag {
+        .btn {
             display: inline-block;
-            padding: 5px 10px;
-            margin: 3px;
-            border-radius: 3px;
-            font-size: 0.8em;
-            font-weight: bold;
+            padding: 12px 24px;
+            background-color: #3498db;
+            color: white;
+            text-decoration: none;
+            border-radius: 4px;
+            margin: 10px;
+            transition: background-color 0.3s;
         }
-        .resolution-320 {
-            background-color: #ffeeba;
-            color: #856404;
+        .btn:hover {
+            background-color: #2980b9;
         }
-        .resolution-480 {
-            background-color: #d6d8d9;
-            color: #1b1e21;
-        }
-        .resolution-640 {
-            background-color: #c3e6cb;
-            color: #155724;
-        }
-        .network-topology {
-            width: 100%;
-            max-width: 800px;
-            margin: 0 auto;
-            display: block;
+        .server-status {
+            margin: 10px 0;
+            padding: 10px;
+            border-radius: 4px;
+            background-color: #ecf0f1;
         }
     </style>
 </head>
 <body>
-    <nav class="navbar navbar-expand-lg navbar-dark bg-primary fixed-top">
-        <div class="container">
-            <a class="navbar-brand" href="index.html">DASH Network Project</a>
-            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
-                <span class="navbar-toggler-icon"></span>
-            </button>
-            <div class="collapse navbar-collapse" id="navbarNav">
-                <ul class="navbar-nav">
-                    <li class="nav-item">
-                        <a class="nav-link active" href="index.html">Home</a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link" href="simple_player.html">Simple Player</a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link" href="enhanced_player.html">Enhanced Player</a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link" href="network_stats.html">Network Stats</a>
-                    </li>
-                </ul>
-            </div>
-        </div>
-    </nav>
+    <div class="header">
+        <h1>DASH Video Streaming Network</h1>
+        <p>Software-Defined Network with Load Balancing</p>
+    </div>
 
-    <div class="container">
-        <div class="jumbotron">
-            <h1 class="display-4">DASH Video Streaming in SDN</h1>
-            <p class="lead">This project demonstrates Dynamic Adaptive Streaming over HTTP (DASH) in a Software-Defined Network environment.</p>
-            <hr class="my-4">
-            <p>Choose one of the players below to start streaming Big Buck Bunny with adaptive quality based on network conditions.</p>
+    <div class="dashboard-grid">
+        <div class="card">
+            <h3>🎥 Video Players</h3>
+            <p>Access DASH streaming players</p>
+            <a href="/simple_player.html?mpd=/video/bbb_30fps/bbb_30fps.mpd" class="btn">Simple Player</a>
+            <a href="/enhanced_player.html?mpd=/video/bbb_30fps/bbb_30fps.mpd" class="btn">Enhanced Player</a>
+         
         </div>
 
-        <div class="row">
-            <div class="col-md-6">
-                <div class="card">
-                    <div class="card-header">Simple Player</div>
-                    <div class="card-body">
-                        <h5 class="card-title">Basic DASH Player</h5>
-                        <p class="card-text">A minimalist DASH player that streams video content with adaptive bitrate selection.</p>
-                        <a href="simple_player.html" class="btn btn-primary">Open Simple Player</a>
-                    </div>
-                </div>
-            </div>
-            <div class="col-md-6">
-                <div class="card">
-                    <div class="card-header">Enhanced Player</div>
-                    <div class="card-body">
-                        <h5 class="card-title">Advanced DASH Player</h5>
-                        <p class="card-text">An enhanced player with real-time monitoring and statistics display.</p>
-                        <a href="enhanced_player.html" class="btn btn-primary">Open Enhanced Player</a>
-                    </div>
-                </div>
+        <div class="card">
+            <h3>📊 Network Monitoring</h3>
+            <p>View network statistics and performance</p>
+            <a href="/network_stats.html" class="btn">Network Stats</a>
+        </div>
+
+        <div class="card">
+            <h3>⚖️ Load Balancer</h3>
+            <p>This page is served through the load balancer</p>
+            <div class="server-status">
+                <strong>Current Server: Check network logs</strong>
             </div>
         </div>
 
-        <div class="row mt-4">
-            <div class="col-md-12">
-                <div class="card">
-                    <div class="card-header">Network Statistics</div>
-                    <div class="card-body">
-                        <h5 class="card-title">Real-time Network Monitoring</h5>
-                        <p class="card-text">View detailed statistics about the network performance and video streaming quality.</p>
-                        <a href="network_stats.html" class="btn btn-primary">View Network Stats</a>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <div class="row mt-4">
-            <div class="col-md-12">
-                <div class="card">
-                    <div class="card-header">Big Buck Bunny Video Information</div>
-                    <div class="card-body">
-                        <div class="row">
-                            <div class="col-md-4">
-                                <img src="https://peach.blender.org/wp-content/uploads/bbb-splash.png" alt="Big Buck Bunny" class="img-fluid rounded">
-                            </div>
-                            <div class="col-md-8">
-                                <h5>Big Buck Bunny - DASH Format</h5>
-                                <p>This is the Big Buck Bunny animation, encoded in DASH format with multiple quality levels.</p>
-                                
-                                <div class="video-info">
-                                    <h6>Available Quality Levels:</h6>
-                                    <div>
-                                        <span class="resolution-tag resolution-320">320x180 @ 400 kbps</span>
-                                        <span class="resolution-tag resolution-480">480x270 @ 600 kbps</span>
-                                        <span class="resolution-tag resolution-640">640x360 @ 800 kbps</span>
-                                        <span class="resolution-tag resolution-640">640x360 @ 1000 kbps</span>
-                                    </div>
-                                    <p class="mt-2 mb-0 small">The DASH player will automatically switch between these quality levels based on your network conditions.</p>
-                                </div>
-                                
-                                <p><strong>Duration:</strong> ~10 minutes</p>
-                                <p><strong>Frame Rate:</strong> 30fps</p>
-                                <p><strong>Source:</strong> <a href="https://peach.blender.org/" target="_blank">Blender Foundation</a></p>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <div class="row mt-4">
-            <div class="col-md-12">
-                <div class="card">
-                    <div class="card-header">Network Topology</div>
-                    <div class="card-body">
-                        <h5 class="card-title">Current Network Setup</h5>
-                        <p>The current network consists of:</p>
-                        <ul>
-                            <li>3 client hosts (h1, h2, h3).</li>
-                            <li>A Python-based load balancer (lb) at 10.0.0.100.</li>
-                            <li>3 video streaming servers (server1, server2, server3) at 10.0.0.101-103.</li>
-                            <li>4 OpenFlow switches:
-                                <ul>
-                                    <li><strong>s1:</strong> Core switch.</li>
-                                    <li><strong>s2:</strong> Edge switch for clients.</li>
-                                    <li><strong>s3:</strong> Edge switch for streaming servers.</li>
-                                    <li><strong>s4:</strong> Edge switch for the load balancer.</li>
-                                </ul>
-                            </li>
-                            <li>A Ryu controller providing L2 switching.</li>
-                            <li>NAT for external access (port 8000 on VM forwards to load balancer).</li>
-                            <li>Links are currently configured without specific bandwidth or delay restrictions.</li>
-                        <image href="Mininet-Ryu-SE3506/assets/FlowMeMaybe.jpg" x="0" y="0" width="600" height="400"/>
-
-                    </div>
-                </div>
+        <div class="card">
+            <h3>🔧 Server Information</h3>
+            <p>Backend streaming servers</p>
+            <div class="server-status">
+                Server 1: 10.0.0.101:8000<br>
+                Server 2: 10.0.0.102:8000<br>
+                Server 3: 10.0.0.103:8000
             </div>
         </div>
     </div>
 
-    <footer class="bg-light py-3 mt-4">
-        <div class="container text-center">
-            <p class="text-muted mb-0">DASH Network Project - Software-Defined Networking</p>
-        </div>
-    </footer>
-
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.2.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        // Add timestamp to show when page was loaded
+        document.addEventListener('DOMContentLoaded', function() {
+            const timestamp = new Date().toLocaleString();
+            console.log('Dashboard loaded at:', timestamp);
+        });
+    </script>
 </body>
 </html>
