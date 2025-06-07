@@ -4,7 +4,7 @@ echo "=== Fixing Servers and Load Balancer ==="
 
 # Fix Server 1
 echo "Setting up Server 1..."
-server1 bash -c "cat > /home/mininet/flowMeMaybe/dash_network_project/index.html << 'EOF'
+server1 bash -c "cat > /home/mininet/flowMeMaybe/dash_network_project/Mininet-Ryu-SE3506/dashboard/index.html << 'EOF'
 <!DOCTYPE html>
 <html>
 <head><title>Server 1</title>
@@ -22,7 +22,7 @@ EOF"
 
 # Fix Server 2
 echo "Setting up Server 2..."
-server2 bash -c "cat > /home/mininet/flowMeMaybe/dash_network_project/index.html << 'EOF'
+server2 bash -c "cat > /home/mininet/flowMeMaybe/dash_network_project/Mininet-Ryu-SE3506/dashboard/index.html << 'EOF'
 <!DOCTYPE html>
 <html>
 <head><title>Server 2</title>
@@ -40,7 +40,7 @@ EOF"
 
 # Fix Server 3
 echo "Setting up Server 3..."
-server3 bash -c "cat > /home/mininet/flowMeMaybe/dash_network_project/index.html << 'EOF'
+server3 bash -c "cat > /home/mininet/flowMeMaybe/dash_network_project/Mininet-Ryu-SE3506/dashboard/index.html << 'EOF'
 <!DOCTYPE html>
 <html>
 <head><title>Server 3</title>
@@ -58,9 +58,9 @@ EOF"
 
 # Restart web servers
 echo "Restarting web servers..."
-server1 bash -c "pkill -f 'python3 -m http.server 8000' || true; cd /home/mininet/flowMeMaybe/dash_network_project && python3 -m http.server 8000 &"
-server2 bash -c "pkill -f 'python3 -m http.server 8000' || true; cd /home/mininet/flowMeMaybe/dash_network_project && python3 -m http.server 8000 &"
-server3 bash -c "pkill -f 'python3 -m http.server 8000' || true; cd /home/mininet/flowMeMaybe/dash_network_project && python3 -m http.server 8000 &"
+server1 bash -c "pkill -f 'python3 -m http.server 8000' || true; cd /home/mininet/flowMeMaybe/dash_network_project/Mininet-Ryu-SE3506/dashboard && python3 -m http.server 8000 &"
+server2 bash -c "pkill -f 'python3 -m http.server 8000' || true; cd /home/mininet/flowMeMaybe/dash_network_project/Mininet-Ryu-SE3506/dashboard && python3 -m http.server 8000 &"
+server3 bash -c "pkill -f 'python3 -m http.server 8000' || true; cd /home/mininet/flowMeMaybe/dash_network_project/Mininet-Ryu-SE3506/dashboard && python3 -m http.server 8000 &"
 
 # Fix load balancer
 echo "Fixing load balancer..."

@@ -13,6 +13,10 @@ The project builds a hierarchical network topology with:
 - 1 Ryu controller (optional, for SDN-specific features like QoS, not fully covered by basic LB setup).
 - NAT for external access.
 
+## Topology
+
+![Topology](assets/FlowMeMaybe.jpg)
+
 ## Features
 
 - **Dynamic Adaptive Streaming**: Automatically adjusts video quality based on network conditions.

@@ -181,11 +181,11 @@ class VideoStreamingNetwork:
             # Adjust path if necessary, e.g. /home/mininet/flowMeMaybe/dash_network_project/Mininet-Ryu-SE3506/
             project_root_path = os.path.dirname(os.path.abspath(__file__)) 
             static_files_to_copy = [
-                "index.html", 
-                "simple_player.html", 
-                "enhanced_player.html", 
-                "network_stats.html",
-                "dash.all.debug.js" 
+                "dashboard/index.html", 
+                "dashboard/simple_player.html", 
+                "dashboard/enhanced_player.html", 
+                "dashboard/network_stats.html",
+                "dashboard/dash.all.debug.js" 
             ]
             for f_name in static_files_to_copy:
                 src_path = os.path.join(project_root_path, f_name)

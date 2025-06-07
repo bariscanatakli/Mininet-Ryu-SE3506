@@ -25,7 +25,7 @@ def main():
 </html>"""
     
     run_cmd('echo \'%s\' > /tmp/server1.html' % html1)
-    run_cmd('cp /tmp/server1.html /home/mininet/flowMeMaybe/dash_network_project/index.html')
+    run_cmd('cp /tmp/server1.html /home/mininet/flowMeMaybe/dash_network_project/Mininet-Ryu-SE3506/dashboard/index.html')
     
     # Fix server2 identification
     print("Fixing server2...")
@@ -40,7 +40,7 @@ def main():
 </html>"""
     
     run_cmd('echo \'%s\' > /tmp/server2.html' % html2)
-    run_cmd('cp /tmp/server2.html /home/mininet/flowMeMaybe/dash_network_project/index.html')
+    run_cmd('cp /tmp/server2.html /home/mininet/flowMeMaybe/dash_network_project/Mininet-Ryu-SE3506/dashboard/index.html')
     
     # Fix server3 identification
     print("Fixing server3...")
@@ -55,7 +55,7 @@ def main():
 </html>"""
     
     run_cmd('echo \'%s\' > /tmp/server3.html' % html3)
-    run_cmd('cp /tmp/server3.html /home/mininet/flowMeMaybe/dash_network_project/index.html')
+    run_cmd('cp /tmp/server3.html /home/mininet/flowMeMaybe/dash_network_project/Mininet-Ryu-SE3506/dashboard/index.html')
     
     # Create a fixed load balancer
     print("Creating fixed load balancer...")
@@ -117,15 +117,15 @@ server.serve_forever()
     
     # Start services directly (without using mininet exec)
     print("Starting server1...")
-    run_cmd('cd /home/mininet/flowMeMaybe/dash_network_project && python3 -m http.server 8000 &')
+    run_cmd('cd /home/mininet/flowMeMaybe/dash_network_project/Mininet-Ryu-SE3506/dashboard && python3 -m http.server 8000 &')
     time.sleep(1)
     
     print("Starting server2...")
-    run_cmd('cd /home/mininet/flowMeMaybe/dash_network_project && python3 -m http.server 8000 &')
+    run_cmd('cd /home/mininet/flowMeMaybe/dash_network_project/Mininet-Ryu-SE3506/dashboard && python3 -m http.server 8000 &')
     time.sleep(1)
     
     print("Starting server3...")
-    run_cmd('cd /home/mininet/flowMeMaybe/dash_network_project && python3 -m http.server 8000 &')
+    run_cmd('cd /home/mininet/flowMeMaybe/dash_network_project/Mininet-Ryu-SE3506/dashboard && python3 -m http.server 8000 &')
     time.sleep(1)
     
     print("Starting load balancer...")

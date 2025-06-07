@@ -178,70 +178,8 @@
                             <li>A Ryu controller providing L2 switching.</li>
                             <li>NAT for external access (port 8000 on VM forwards to load balancer).</li>
                             <li>Links are currently configured without specific bandwidth or delay restrictions.</li>
-                        </ul>
-                        <svg class="network-topology" viewBox="0 0 600 400" xmlns="http://www.w3.org/2000/svg">
-                            <!-- Core Switch -->
-                            <circle cx="300" cy="100" r="30" fill="#d6d8d9" stroke="#1b1e21" />
-                            <text x="300" y="105" text-anchor="middle" font-size="14">s1</text>
-                        
-                            <!-- Edge Switches -->
-                            <circle cx="100" cy="200" r="25" fill="#d6d8d9" stroke="#1b1e21" />
-                            <text x="100" y="205" text-anchor="middle" font-size="12">s2 (Clients)</text>
-                        
-                            <circle cx="300" cy="200" r="25" fill="#d6d8d9" stroke="#1b1e21" />
-                            <text x="300" y="205" text-anchor="middle" font-size="12">s4 (LB)</text>
+                        <image href="Mininet-Ryu-SE3506/assets/FlowMeMaybe.jpg" x="0" y="0" width="600" height="400"/>
 
-                            <circle cx="500" cy="200" r="25" fill="#d6d8d9" stroke="#1b1e21" />
-                            <text x="500" y="205" text-anchor="middle" font-size="12">s3 (Servers)</text>
-
-                            <!-- NAT connected to s1 -->
-                            <rect x="280" y="20" width="40" height="25" fill="#ffeeba" stroke="#856404" />
-                            <text x="300" y="37" text-anchor="middle" font-size="12">NAT</text>
-                            <line x1="300" y1="45" x2="300" y2="70" stroke="#000" />
-
-                            <!-- Ryu Controller (conceptual) -->
-                            <rect x="20" y="20" width="50" height="30" fill="#f5c6cb" stroke="#721c24" />
-                            <text x="45" y="40" text-anchor="middle" font-size="12">Ryu</text>
-                            <line x1="70" y1="35" x2="270" y2="85" stroke="#000" stroke-dasharray="5,5" />
-                            <text x="170" y="55" font-size="10" fill="#721c24">Controls Switches</text>
-
-
-                            <!-- Clients connected to s2 -->
-                            <rect x="60" y="280" width="35" height="20" fill="#bee5eb" stroke="#0c5460" />
-                            <text x="77.5" y="295" text-anchor="middle" font-size="10">h1</text>
-                            <line x1="77.5" y1="280" x2="100" y2="225" stroke="#000" />
-                        
-                            <rect x="105" y="280" width="35" height="20" fill="#bee5eb" stroke="#0c5460" />
-                            <text x="122.5" y="295" text-anchor="middle" font-size="10">h2</text>
-                            <line x1="122.5" y1="280" x2="100" y2="225" stroke="#000" />
-
-                            <rect x="150" y="280" width="35" height="20" fill="#bee5eb" stroke="#0c5460" />
-                            <text x="167.5" y="295" text-anchor="middle" font-size="10">h3</text>
-                            <line x1="167.5" y1="280" x2="100" y2="225" stroke="#000" />
-                        
-                            <!-- Load Balancer connected to s4 -->
-                            <rect x="280" y="280" width="40" height="25" fill="#e2e3e5" stroke="#495057" />
-                            <text x="300" y="297" text-anchor="middle" font-size="12">lb</text>
-                            <line x1="300" y1="280" x2="300" y2="225" stroke="#000" />
-
-                            <!-- Servers connected to s3 -->
-                            <rect x="440" y="280" width="35" height="20" fill="#c3e6cb" stroke="#155724" />
-                            <text x="457.5" y="295" text-anchor="middle" font-size="10">srv1</text>
-                            <line x1="457.5" y1="280" x2="500" y2="225" stroke="#000" />
-
-                            <rect x="485" y="280" width="35" height="20" fill="#c3e6cb" stroke="#155724" />
-                            <text x="502.5" y="295" text-anchor="middle" font-size="10">srv2</text>
-                            <line x1="502.5" y1="280" x2="500" y2="225" stroke="#000" />
-
-                            <rect x="530" y="280" width="35" height="20" fill="#c3e6cb" stroke="#155724" />
-                            <text x="547.5" y="295" text-anchor="middle" font-size="10">srv3</text>
-                            <line x1="547.5" y1="280" x2="500" y2="225" stroke="#000" />
-                            
-                            <!-- Links from s1 to edge switches -->
-                            <line x1="270" y1="115" x2="125" y2="185" stroke="#000" /> <!-- s1 to s2 -->
-                            <line x1="300" y1="130" x2="300" y2="175" stroke="#000" /> <!-- s1 to s4 -->
-                            <line x1="330" y1="115" x2="475" y2="185" stroke="#000" /> <!-- s1 to s3 -->
-                        </svg>
                     </div>
                 </div>
             </div>

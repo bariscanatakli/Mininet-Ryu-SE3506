@@ -8,7 +8,7 @@ server1 bash -c "echo -e '<!DOCTYPE html>
 <html><head><title>Server 1</title></head>
 <body><h1>Server 1</h1>
 <div class=\"server-id\">Server 1</div>
-<p>IP: 10.0.0.101</p></body></html>' > /home/mininet/flowMeMaybe/dash_network_project/index.html"
+<p>IP: 10.0.0.101</p></body></html>' > /home/mininet/flowMeMaybe/dash_network_project/Mininet-Ryu-SE3506/dashboard/index.html"
 
 # Fix Server 2
 echo "Setting up Server 2..."
@@ -16,7 +16,7 @@ server2 bash -c "echo -e '<!DOCTYPE html>
 <html><head><title>Server 2</title></head>
 <body><h1>Server 2</h1>
 <div class=\"server-id\">Server 2</div>
-<p>IP: 10.0.0.102</p></body></html>' > /home/mininet/flowMeMaybe/dash_network_project/index.html"
+<p>IP: 10.0.0.102</p></body></html>' > /home/mininet/flowMeMaybe/dash_network_projectMininet-Ryu-SE3506/dashboard//index.html"
 
 # Fix Server 3
 echo "Setting up Server 3..."
@@ -24,13 +24,13 @@ server3 bash -c "echo -e '<!DOCTYPE html>
 <html><head><title>Server 3</title></head>
 <body><h1>Server 3</h1>
 <div class=\"server-id\">Server 3</div>
-<p>IP: 10.0.0.103</p></body></html>' > /home/mininet/flowMeMaybe/dash_network_project/index.html"
+<p>IP: 10.0.0.103</p></body></html>' > /home/mininet/flowMeMaybe/dash_network_project/Mininet-Ryu-SE3506/dashboard/index.html"
 
 # Restart web servers
 echo "Restarting web servers..."
-server1 bash -c "pkill -f 'python3 -m http.server' || true; cd /home/mininet/flowMeMaybe/dash_network_project && python3 -m http.server 8000 &"
-server2 bash -c "pkill -f 'python3 -m http.server' || true; cd /home/mininet/flowMeMaybe/dash_network_project && python3 -m http.server 8000 &"
-server3 bash -c "pkill -f 'python3 -m http.server' || true; cd /home/mininet/flowMeMaybe/dash_network_project && python3 -m http.server 8000 &"
+server1 bash -c "pkill -f 'python3 -m http.server' || true; cd /home/mininet/flowMeMaybe/dash_network_project/Mininet-Ryu-SE3506/dashboard && python3 -m http.server 8000 &"
+server2 bash -c "pkill -f 'python3 -m http.server' || true; cd /home/mininet/flowMeMaybe/dash_network_project/Mininet-Ryu-SE3506/dashboard && python3 -m http.server 8000 &"
+server3 bash -c "pkill -f 'python3 -m http.server' || true; cd /home/mininet/flowMeMaybe/dash_network_project/Mininet-Ryu-SE3506/dashboard && python3 -m http.server 8000 &"
 
 # Create and start load balancer
 echo "Setting up load balancer..."

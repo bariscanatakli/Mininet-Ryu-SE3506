@@ -9,18 +9,18 @@ def main():
     
     # Fix server1 identification
     print("Fixing server1 identification...")
-    os.system('mininet-cmd server1 "cat > /home/mininet/flowMeMaybe/dash_network_project/index.html << \'EOF\'\n<!DOCTYPE html>\n<html>\n<head><title>Server 1</title></head>\n<body>\n<h1>DASH Streaming Server</h1>\n<div class=\"server-id\">Server 1</div>\n<p>IP: 10.0.0.101</p></body></html>\nEOF"')
-    os.system('mininet-cmd server1 "pkill -f \'python3 -m http.server\' || true; cd /home/mininet/flowMeMaybe/dash_network_project && python3 -m http.server 8000 &"')
+    os.system('mininet-cmd server1 "cat > /home/mininet/flowMeMaybe/dash_network_project/Mininet-Ryu-SE3506/dashboard/index.html << \'EOF\'\n<!DOCTYPE html>\n<html>\n<head><title>Server 1</title></head>\n<body>\n<h1>DASH Streaming Server</h1>\n<div class=\"server-id\">Server 1</div>\n<p>IP: 10.0.0.101</p></body></html>\nEOF"')
+    os.system('mininet-cmd server1 "pkill -f \'python3 -m http.server\' || true; cd /home/mininet/flowMeMaybe/dash_network_project/Mininet-Ryu-SE3506/dashboard && python3 -m http.server 8000 &"')
     
     # Fix server2 identification
     print("Fixing server2 identification...")
-    os.system('mininet-cmd server2 "cat > /home/mininet/flowMeMaybe/dash_network_project/index.html << \'EOF\'\n<!DOCTYPE html>\n<html>\n<head><title>Server 2</title></head>\n<body>\n<h1>DASH Streaming Server</h1>\n<div class=\"server-id\">Server 2</div>\n<p>IP: 10.0.0.102</p></body></html>\nEOF"')
-    os.system('mininet-cmd server2 "pkill -f \'python3 -m http.server\' || true; cd /home/mininet/flowMeMaybe/dash_network_project && python3 -m http.server 8000 &"')
+    os.system('mininet-cmd server2 "cat > /home/mininet/flowMeMaybe/dash_network_project/Mininet-Ryu-SE3506/dashboard/index.html << \'EOF\'\n<!DOCTYPE html>\n<html>\n<head><title>Server 2</title></head>\n<body>\n<h1>DASH Streaming Server</h1>\n<div class=\"server-id\">Server 2</div>\n<p>IP: 10.0.0.102</p></body></html>\nEOF"')
+    os.system('mininet-cmd server2 "pkill -f \'python3 -m http.server\' || true; cd /home/mininet/flowMeMaybe/dash_network_project/Mininet-Ryu-SE3506/dashboard && python3 -m http.server 8000 &"')
     
     # Fix server3 identification
     print("Fixing server3 identification...")
-    os.system('mininet-cmd server3 "cat > /home/mininet/flowMeMaybe/dash_network_project/index.html << \'EOF\'\n<!DOCTYPE html>\n<html>\n<head><title>Server 3</title></head>\n<body>\n<h1>DASH Streaming Server</h1>\n<div class=\"server-id\">Server 3</div>\n<p>IP: 10.0.0.103</p></body></html>\nEOF"')
-    os.system('mininet-cmd server3 "pkill -f \'python3 -m http.server\' || true; cd /home/mininet/flowMeMaybe/dash_network_project && python3 -m http.server 8000 &"')
+    os.system('mininet-cmd server3 "cat > /home/mininet/flowMeMaybe/dash_network_project/Mininet-Ryu-SE3506/dashboard/index.html << \'EOF\'\n<!DOCTYPE html>\n<html>\n<head><title>Server 3</title></head>\n<body>\n<h1>DASH Streaming Server</h1>\n<div class=\"server-id\">Server 3</div>\n<p>IP: 10.0.0.103</p></body></html>\nEOF"')
+    os.system('mininet-cmd server3 "pkill -f \'python3 -m http.server\' || true; cd /home/mininet/flowMeMaybe/dash_network_project/Mininet-Ryu-SE3506/dashboard && python3 -m http.server 8000 &"')
     
     # Create the mininet-cmd helper if it doesn't exist
     os.system('cat > /usr/local/bin/mininet-cmd << \'EOF\'\n#!/bin/bash\nif [ "$#" -lt 2 ]; then\n  echo "Usage: $0 <host> <command>"\n  exit 1\nfi\nHOST=$1\nshift\nCOMMAND="$*"\nmn -c "$HOST $COMMAND"\nEOF')

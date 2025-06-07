@@ -217,19 +217,19 @@ server.serve_forever()
     
     # Use subprocess to run commands on the servers
     # Fix Server 1
-    subprocess.run(['ssh', 'server1', f'echo \'{server1_html}\' > /home/mininet/flowMeMaybe/dash_network_project/index.html'])
+    subprocess.run(['ssh', 'server1', f'echo \'{server1_html}\' > /home/mininet/flowMeMaybe/dash_network_project/Mininet-Ryu-SE3506/dashboard/index.html'])
     subprocess.run(['ssh', 'server1', 'pkill -f "python3 -m http.server" || true'])
-    subprocess.run(['ssh', 'server1', 'cd /home/mininet/flowMeMaybe/dash_network_project && python3 -m http.server 8000 &'])
+    subprocess.run(['ssh', 'server1', 'cd /home/mininet/flowMeMaybe/dash_network_project/Mininet-Ryu-SE3506/dashboard && python3 -m http.server 8000 &'])
     
     # Fix Server 2
-    subprocess.run(['ssh', 'server2', f'echo \'{server2_html}\' > /home/mininet/flowMeMaybe/dash_network_project/index.html'])
+    subprocess.run(['ssh', 'server2', f'echo \'{server2_html}\' > /home/mininet/flowMeMaybe/dash_network_project/Mininet-Ryu-SE3506/dashboard/index.html'])
     subprocess.run(['ssh', 'server2', 'pkill -f "python3 -m http.server" || true'])
-    subprocess.run(['ssh', 'server2', 'cd /home/mininet/flowMeMaybe/dash_network_project && python3 -m http.server 8000 &'])
+    subprocess.run(['ssh', 'server2', 'cd /home/mininet/flowMeMaybe/dash_network_project/Mininet-Ryu-SE3506/dashboard && python3 -m http.server 8000 &'])
     
     # Fix Server 3
-    subprocess.run(['ssh', 'server3', f'echo \'{server3_html}\' > /home/mininet/flowMeMaybe/dash_network_project/index.html'])
+    subprocess.run(['ssh', 'server3', f'echo \'{server3_html}\' > /home/mininet/flowMeMaybe/dash_network_project/Mininet-Ryu-SE3506/dashboard/index.html'])
     subprocess.run(['ssh', 'server3', 'pkill -f "python3 -m http.server" || true'])
-    subprocess.run(['ssh', 'server3', 'cd /home/mininet/flowMeMaybe/dash_network_project && python3 -m http.server 8000 &'])
+    subprocess.run(['ssh', 'server3', 'cd /home/mininet/flowMeMaybe/dash_network_project/Mininet-Ryu-SE3506/dashboard && python3 -m http.server 8000 &'])
     
     # Fix load balancer
     subprocess.run(['ssh', 'lb', f'echo \'{lb_script}\' > /tmp/lb.py'])
@@ -329,7 +329,7 @@ chmod +x ./check_servers.sh
 
 # Start the Ryu controller
 echo -e "${YELLOW}Starting Ryu controller...${NC}"
-ryu-manager ./ryu_controller.py > ryu_controller.log 2>&1 &
+ryu-manager ./ryu_controller.py > outputs/ryu_controller.log 2>&1 &
 controller_pid=$!
 
 # Wait for controller to initialize
@@ -337,7 +337,7 @@ echo -e "${YELLOW}Waiting for controller to initialize (5 seconds)...${NC}"
 sleep 5
 
 if ! ps -p $controller_pid > /dev/null; then
-    echo -e "${RED}Controller failed to start. Check ryu_controller.log for details.${NC}"
+    echo -e "${RED}Controller failed to start. Check outputs/ryu_controller.log for details.${NC}"
     exit 1
 fi
 echo -e "${GREEN}Controller started successfully (PID: $controller_pid)${NC}"

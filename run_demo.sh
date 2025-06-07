@@ -74,7 +74,7 @@ fi
 # Copy dash.all.debug.js if needed
 if [ ! -f "./dash.all.debug.js" ]; then
   echo -e "${YELLOW}Copying DASH.js player library...${NC}"
-  cp /home/mininet/flowMeMaybe/dash.all.debug.js ./dash.all.debug.js 2>/dev/null
+  cp /home/mininet/flowMeMaybe/dash.all.debug.js ./dashboard/dash.all.debug.js 2>/dev/null
   if [ $? -ne 0 ]; then
     echo -e "${RED}Error: Could not copy dash.all.debug.js file${NC}"
     exit 1
@@ -263,7 +263,7 @@ sudo pkill -f "python3 /tmp/load_balancer.py" > /dev/null 2>&1
 
 # Start the Ryu controller
 echo -e "${YELLOW}Starting Ryu controller...${NC}"
-ryu-manager $RYU_PARAMS ./ryu_controller.py > ryu_controller.log 2>&1 &
+ryu-manager $RYU_PARAMS ./ryu_controller.py > outputs/ryu_controller.log 2>&1 &
 controller_pid=$!
 
 # Wait for controller to initialize
@@ -290,11 +290,11 @@ echo -e "${YELLOW}Network will be configured with $SERVERS streaming servers and
 
 # Start the network topology
 echo -e "${YELLOW}Starting network topology...${NC}"
-sudo python3 ./network_topology.py $TOPOLOGY_PARAMS 2>&1 | tee network_output.log
+sudo python3 ./network_topology.py $TOPOLOGY_PARAMS 2>&1 | tee outputs/network_output.log
 exit_code=${PIPESTATUS[0]}
 
 if [ $exit_code -ne 0 ]; then
-    echo -e "${RED}Network topology script failed with exit code $exit_code. Check network_output.log for details.${NC}"
+    echo -e "${RED}Network topology script failed with exit code $exit_code. Check outputs/network_output.log for details.${NC}"
 else
     echo -e "${GREEN}Network topology script completed successfully.${NC}"
 fi

@@ -35,12 +35,12 @@ def fix_server(server_num, server_name):
 </html>"""
 
     # Create the HTML file directly
-    command = f'{server_name} bash -c \'echo "{html_content}" > /home/mininet/flowMeMaybe/dash_network_project/index.html\''
+    command = f'{server_name} bash -c \'echo "{html_content}" > /home/mininet/flowMeMaybe/dash_network_project/Mininet-Ryu-SE3506/dashboard/index.html\''
     run_command(command)
     
     # Restart the HTTP server
     run_command(f'{server_name} pkill -f "python3 -m http.server" || true')
-    run_command(f'{server_name} cd /home/mininet/flowMeMaybe/dash_network_project && python3 -m http.server 8000 &')
+    run_command(f'{server_name} cd /home/mininet/flowMeMaybe/dash_network_project/Mininet-Ryu-SE3506/dashboard && python3 -m http.server 8000 &')
 
 def fix_load_balancer():
     """Fix the load balancer"""

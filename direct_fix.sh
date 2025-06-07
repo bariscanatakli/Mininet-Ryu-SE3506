@@ -4,7 +4,7 @@ echo "=== Directly Fixing Server Identification and Load Balancer ==="
 
 # Fix server1
 echo "Fixing Server 1..."
-server1 bash -c 'cat > /home/mininet/flowMeMaybe/dash_network_project/index.html << EOF
+server1 bash -c 'cat > /home/mininet/flowMeMaybe/dash_network_project/Mininet-Ryu-SE3506/dashboard/index.html << EOF
 <!DOCTYPE html>
 <html>
 <head><title>Server 1</title></head>
@@ -19,7 +19,7 @@ EOF'
 
 # Fix server2
 echo "Fixing Server 2..."
-server2 bash -c 'cat > /home/mininet/flowMeMaybe/dash_network_project/index.html << EOF
+server2 bash -c 'cat > /home/mininet/flowMeMaybe/dash_network_project/Mininet-Ryu-SE3506/dashboard/index.html << EOF
 <!DOCTYPE html>
 <html>
 <head><title>Server 2</title></head>
@@ -34,7 +34,7 @@ EOF'
 
 # Fix server3
 echo "Fixing Server 3..."
-server3 bash -c 'cat > /home/mininet/flowMeMaybe/dash_network_project/index.html << EOF
+server3 bash -c 'cat > /home/mininet/flowMeMaybe/dash_network_project/Mininet-Ryu-SE3506/dashboard/index.html << EOF
 <!DOCTYPE html>
 <html>
 <head><title>Server 3</title></head>
@@ -49,9 +49,9 @@ EOF'
 
 # Restart web servers
 echo "Restarting web servers..."
-server1 bash -c "pkill -f 'python3 -m http.server' || true; cd /home/mininet/flowMeMaybe/dash_network_project && python3 -m http.server 8000 &"
-server2 bash -c "pkill -f 'python3 -m http.server' || true; cd /home/mininet/flowMeMaybe/dash_network_project && python3 -m http.server 8000 &"
-server3 bash -c "pkill -f 'python3 -m http.server' || true; cd /home/mininet/flowMeMaybe/dash_network_project && python3 -m http.server 8000 &"
+server1 bash -c "pkill -f 'python3 -m http.server' || true; cd /home/mininet/flowMeMaybe/dash_network_project/Mininet-Ryu-SE3506/dashboard && python3 -m http.server 8000 &"
+server2 bash -c "pkill -f 'python3 -m http.server' || true; cd /home/mininet/flowMeMaybe/dash_network_project/Mininet-Ryu-SE3506/dashboard && python3 -m http.server 8000 &"
+server3 bash -c "pkill -f 'python3 -m http.server' || true; cd /home/mininet/flowMeMaybe/dash_network_project/Mininet-Ryu-SE3506/dashboard && python3 -m http.server 8000 &"
 
 sleep 1
 

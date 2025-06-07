@@ -67,7 +67,7 @@ def run_scenario(scenario_name, client_loss=None, client_bw=None, client_burst=N
             info(tc_output + '\n')
         
         # Start HTTP server on the server
-        server.cmd('cd /home/mininet/flowMeMaybe/dash_network_project/Mininet-Ryu-SE3506 && python3 -m http.server 8000 &')
+        server.cmd('cd /home/mininet/flowMeMaybe/dash_network_project/Mininet-Ryu-SE3506/dashboard && python3 -m http.server 8000 &')
         time.sleep(1)  # Give server time to start
         
         # Set up a symbolic link to video content if needed
