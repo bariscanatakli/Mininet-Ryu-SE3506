@@ -59,7 +59,7 @@ if [ $missing_deps -eq 1 ]; then
 fi
 
 # Check if the Big Buck Bunny directory exists
-if [ ! -d "/home/mininet/flowMeMaybe/bbb_30fps" ]; then
+if [ ! -d "/home/mininet/flowMeMaybe/dash_network_project/Mininet-Ryu-SE3506/bbb_30fps" ]; then
   echo -e "${RED}Big Buck Bunny video files not found in /home/mininet/flowMeMaybe/bbb_30fps${NC}"
   echo -e "${RED}Please make sure the directory exists and contains the video files.${NC}"
   exit 1
@@ -71,15 +71,6 @@ if [ ! -d "./dash.js" ]; then
   mkdir -p ./dash.js
 fi
 
-# Copy dash.all.debug.js if needed
-if [ ! -f "./dash.all.debug.js" ]; then
-  echo -e "${YELLOW}Copying DASH.js player library...${NC}"
-  cp /home/mininet/flowMeMaybe/dash.all.debug.js ./dashboard/dash.all.debug.js 2>/dev/null
-  if [ $? -ne 0 ]; then
-    echo -e "${RED}Error: Could not copy dash.all.debug.js file${NC}"
-    exit 1
-  fi
-fi
 
 # Create or update test scripts
 echo -e "${YELLOW}Creating/updating test scripts...${NC}"
@@ -290,7 +281,8 @@ echo -e "${YELLOW}Network will be configured with $SERVERS streaming servers and
 
 # Start the network topology
 echo -e "${YELLOW}Starting network topology...${NC}"
-sudo python3 ./network_topology.py $TOPOLOGY_PARAMS 2>&1 | tee outputs/network_output.log
+#todo: xnetwork değiştirilecek
+sudo python3 ./xnetwork_topology.py $TOPOLOGY_PARAMS 2>&1 | tee outputs/network_output.log
 exit_code=${PIPESTATUS[0]}
 
 if [ $exit_code -ne 0 ]; then
