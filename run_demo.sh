@@ -11,7 +11,7 @@ echo -e "${BLUE}=== DASH Video Streaming Network Demo with Load Balancing ===${N
 
 # Parse command line arguments
 USE_DEBUG=false
-SERVERS=3
+SERVERS=5
 RYU_PARAMS=""
 
 while [[ $# -gt 0 ]]; do

@@ -122,20 +122,22 @@ class VideoStreamingNetwork:
             
             if self.nat_enabled and self.nat:
                 self.nat.cmd('echo 1 > /proc/sys/net/ipv4/ip_forward')
+                # Configure NAT port forwarding
+                self.nat.cmd('iptables -t nat -F')
+                self.nat.cmd('iptables -t nat -A PREROUTING -p tcp --dport 8000 -j DNAT --to-destination 10.0.0.100:8000')
+                self.nat.cmd('iptables -t nat -A POSTROUTING -s 10.0.0.0/8 -j MASQUERADE')
             
             # Create individual server configurations
             info('*** Setting up video files for streaming on each server\n')
             for i, server in enumerate(self.servers):
-                server_num = i + 1  # Use correct server number (1-based)
+                server_num = i + 1
                 server_ip = f'10.0.0.10{server_num}'
-                # Create a unique document root for each server
-                server_doc_root = f'/tmp/server_www/s{server_num}' # e.g., /tmp/server_www/s1
+                server_doc_root = f'/tmp/server_www/s{server_num}'
                 server.cmd(f'mkdir -p {server_doc_root}')
-                # Symlink bbb_30fps into this unique root
-                server.cmd(f'ln -sf /home/mininet/flowMeMaybe/dash_network_project/Mininet-Ryu-SE3506/bbb_30fps {server_doc_root}/bbb_30fps')
+                server.cmd(f'ln -sf /home/mininet/flowMeMaybe/dash_network_project/Mininet-Ryu-SE3506/bbb_30fps {server_doc_root}/video')
+
                 
-                # Link to the player, MPD path is relative to LB
-                player_link = f'/simple_player.html?mpd=/bbb_30fps/bbb_30fps.mpd'
+                player_link = f'/simple_player.html?mpd=/video/bbb_30fps/bbb_30fps.mpd'
 
                 server_id_content = (
                     f'<!DOCTYPE html>\n'
@@ -157,13 +159,12 @@ class VideoStreamingNetwork:
                     f'</html>'
                 )
                 
-                # Write index.html to the server's unique document root
-                # Use a temporary file then move to avoid issues with complex heredocs in cmd
                 temp_html_path = f'/tmp/index_s{server_num}.html'
                 server.cmd(f"echo '{server_id_content}' > {temp_html_path}")
                 server.cmd(f"mv {temp_html_path} {server_doc_root}/index.html")
                 
-                # Start HTTP server in the server's document root on port 8000
+                # Start HTTP server
+                server.cmd(f'pkill -f "python3 -m http.server 8000.*{server_doc_root}" || true')
                 server.cmd(f'cd {server_doc_root} && python3 -m http.server 8000 &')
                 info(f'*** HTTP server started on server{server_num} at {server_ip}:8000, serving from {server_doc_root}\n')
             
@@ -174,8 +175,6 @@ class VideoStreamingNetwork:
         except Exception as e:
             info(f'*** Error configuring network: {str(e)}\n')
             traceback.print_exc()
-
-    # ...existing code...
 
     def _configure_load_balancer(self):
         """Configure a Python-based load balancer that also serves static files."""
@@ -206,11 +205,6 @@ class VideoStreamingNetwork:
                 else:
                     info(f'Warning: Dashboard file {src_path} not found\n')
 
-            # Add video content symlink to load balancer static root
-            info('*** Creating video content symlink on load balancer\n')
-            self.load_balancer.cmd(f'mkdir -p {lb_static_root}/video')
-            self.load_balancer.cmd(f'ln -sf /home/mininet/flowMeMaybe/dash_network_project/Mininet-Ryu-SE3506/bbb_30fps {lb_static_root}/video/bbb_30fps')
-
             server_list_str = ", ".join([f'"http://10.0.0.10{i+1}:8000"' for i in range(self.server_count)])
 
             balancer_script = f'''#!/usr/bin/env python3
@@ -229,9 +223,8 @@ current_server = 0
 server_lock = threading.Lock()
 
 LB_STATIC_ROOT = "{lb_static_root}"
-# Define which paths should be served statically vs proxied
+# Only serve dashboard files for specific paths, NOT root path
 STATIC_FILES_MAP = {{
-    "/": "index.html",
     "/dashboard": "index.html",
     "/dashboard/": "index.html",
     "/dashboard/index.html": "index.html",
@@ -240,20 +233,13 @@ STATIC_FILES_MAP = {{
     "/network_stats.html": "network_stats.html",
     "/dash.all.debug.js": "dash.all.debug.js"
 }}
-
-# Video content should be served statically from LB (since we have symlink)
-VIDEO_CONTENT_PATHS = ["/video/bbb_30fps/"]
-
 CONTENT_TYPES = {{
     ".html": "text/html",
     ".js": "application/javascript",
     ".css": "text/css",
     ".png": "image/png",
     ".jpg": "image/jpeg",
-    ".ico": "image/x-icon",
-    ".mp4": "video/mp4",
-    ".webm": "video/webm",
-    ".mpd": "application/dash+xml"
+    ".ico": "image/x-icon"
 }}
 
 DEBUG_FILE_PATH = "/tmp/loadbalancer_debug.log"
@@ -268,24 +254,14 @@ class LoadBalancer(http.server.BaseHTTPRequestHandler):
     def log_message(self, format, *args):
         print(f"Access: {{self.client_address[0]}} - {{format % args}}", file=DEBUG_FILE, flush=True)
 
-    def do_HEAD(self):
-        """Handle HEAD requests - same as GET but without body"""
-        self._handle_request(send_body=False)
-    
     def do_GET(self):
-        """Handle GET requests"""
-        self._handle_request(send_body=True)
-
-    def _handle_request(self, send_body=True):
         global current_server
         path = self.path
         
         parsed_url = urllib.parse.urlparse(path)
         base_path = parsed_url.path
         
-        print(f"Incoming {{self.command}} request: {{path}}, base_path: {{base_path}}", file=DEBUG_FILE, flush=True)
-        
-        # Check if this is a dashboard file request
+        # Check if this is a request for a specific dashboard file
         if base_path in STATIC_FILES_MAP:
             try:
                 file_name = STATIC_FILES_MAP[base_path]
@@ -303,10 +279,7 @@ class LoadBalancer(http.server.BaseHTTPRequestHandler):
                     self.send_header('Content-type', content_type)
                     self.send_header('Content-length', str(len(content)))
                     self.end_headers()
-                    
-                    if send_body:
-                        self.wfile.write(content)
-                    
+                    self.wfile.write(content)
                     print(f"Successfully served dashboard file: {{file_path}}", file=DEBUG_FILE, flush=True)
                     return
                 else:
@@ -314,51 +287,8 @@ class LoadBalancer(http.server.BaseHTTPRequestHandler):
             except Exception as e:
                 print(f"Error serving dashboard file {{file_path}}: {{e}}", file=DEBUG_FILE, flush=True)
         
-        # Check if this is a video content request
-        is_video_content = any(base_path.startswith(vcp) for vcp in VIDEO_CONTENT_PATHS)
-        if is_video_content:
-            try:
-                # Serve video content directly from LB static root
-                file_path = os.path.join(LB_STATIC_ROOT, base_path.lstrip('/'))
-                print(f"Serving video content: {{file_path}} for request {{path}}", file=DEBUG_FILE, flush=True)
-                
-                if os.path.exists(file_path):
-                    file_size = os.path.getsize(file_path)
-                    file_ext = os.path.splitext(file_path)[1]
-                    content_type = CONTENT_TYPES.get(file_ext, "application/octet-stream")
-                    
-                    self.send_response(200)
-                    self.send_header('Content-type', content_type)
-                    self.send_header('Content-length', str(file_size))
-                    self.send_header('Accept-Ranges', 'bytes')  # Important for video streaming
-                    self.send_header('Cache-Control', 'public, max-age=3600')  # Cache for 1 hour
-                    self.end_headers()
-                    
-                    if send_body:
-                        with open(file_path, 'rb') as file:
-                            self.wfile.write(file.read())
-                    
-                    print(f"Successfully served video content: {{file_path}} ({{file_size}} bytes)", file=DEBUG_FILE, flush=True)
-                    return
-                else:
-                    print(f"Video content not found: {{file_path}}", file=DEBUG_FILE, flush=True)
-                    self.send_response(404)
-                    self.send_header('Content-type', 'text/plain')
-                    self.end_headers()
-                    if send_body:
-                        self.wfile.write(f"Video content not found: {{base_path}}".encode())
-                    return
-            except Exception as e:
-                print(f"Error serving video content {{file_path}}: {{e}}", file=DEBUG_FILE, flush=True)
-                self.send_response(500)
-                self.send_header('Content-type', 'text/plain')
-                self.end_headers()
-                if send_body:
-                    self.wfile.write(f"Error serving video content: {{str(e)}}".encode())
-                return
-        
-        # For all other requests, proxy to backend server
-        print(f"Proxying {{self.command}} request {{path}} to backend server", file=DEBUG_FILE, flush=True)
+        # For all other requests (including root "/"), proxy to backend server
+        print(f"Proxying request {{path}} to backend server", file=DEBUG_FILE, flush=True)
         
         with server_lock:
             server_url = SERVERS[current_server]
@@ -369,7 +299,7 @@ class LoadBalancer(http.server.BaseHTTPRequestHandler):
             req_url = f"{{server_url}}{{path}}"
             print(f"Full request URL: {{req_url}}", file=DEBUG_FILE, flush=True)
             
-            req = urllib.request.Request(req_url, method=self.command)
+            req = urllib.request.Request(req_url)
             for header_name in ["User-Agent", "Accept", "Accept-Language", "Accept-Encoding"]:
                 if header_name in self.headers:
                     req.add_header(header_name, self.headers[header_name])
@@ -381,20 +311,19 @@ class LoadBalancer(http.server.BaseHTTPRequestHandler):
                 if header.lower() not in ['connection', 'transfer-encoding']:
                     self.send_header(header, value)
             self.end_headers()
+            response_data = response.read()
+            self.wfile.write(response_data)
             
-            if send_body:
-                response_data = response.read()
-                self.wfile.write(response_data)
-            
-            print(f"Successfully proxied {{self.command}} request to {{server_url}} ({{response.getcode()}})", file=DEBUG_FILE, flush=True)
+            # Log which server responded
+            response_preview = response_data[:200].decode('utf-8', errors='replace')
+            print(f"Successfully proxied request to {{server_url}} - Response preview: {{response_preview[:100]}}...", file=DEBUG_FILE, flush=True)
             
         except Exception as e:
             print(f"Error proxying to {{server_url}}: {{e}}", file=DEBUG_FILE, flush=True)
             self.send_response(500)
             self.send_header('Content-type', 'text/plain')
             self.end_headers()
-            if send_body:
-                self.wfile.write(f"Load balancer error: {{str(e)}}".encode())
+            self.wfile.write(f"Load balancer error: {{str(e)}}".encode())
 
 print("Load balancer script attempting to start on port 8000", file=DEBUG_FILE, flush=True)
 try:
@@ -423,30 +352,63 @@ except Exception as e:
             info(f'*** Error configuring load balancer: {str(e)}\n')
             traceback.print_exc()
 
-# ...existing code...
+    def _create_dashboard_files(self):
+        """Create dashboard directory and basic HTML files"""
+        dashboard_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "dashboard")
+        os.makedirs(dashboard_dir, exist_ok=True)
+        
+        # Create basic dashboard files if they don't exist
+        files_to_create = {
+            "index.html": """<!DOCTYPE html>
+<html><head><title>DASH Streaming Dashboard</title></head>
+<body><h1>DASH Video Streaming Network</h1>
+<p><a href="/simple_player.html">Simple Player</a></p>
+<p><a href="/enhanced_player.html">Enhanced Player</a></p>
+<p><a href="/network_stats.html">Network Statistics</a></p>
+</body></html>""",
+            "simple_player.html": """<!DOCTYPE html>
+<html><head><title>Simple DASH Player</title></head>
+<body><h1>Simple DASH Player</h1>
+<video controls width="640" height="360"></video>
+<script>/* Basic player implementation */</script>
+</body></html>""",
+            "enhanced_player.html": """<!DOCTYPE html>
+<html><head><title>Enhanced DASH Player</title></head>
+<body><h1>Enhanced DASH Player</h1>
+<video controls width="640" height="360"></video>
+<div id="stats">Loading...</div>
+</body></html>""",
+            "network_stats.html": """<!DOCTYPE html>
+<html><head><title>Network Statistics</title></head>
+<body><h1>Network Statistics</h1>
+<div id="stats">Network monitoring dashboard</div>
+</body></html>""",
+            "dash.all.debug.js": "/* DASH.js placeholder */"
+        }
+        
+        for filename, content in files_to_create.items():
+            filepath = os.path.join(dashboard_dir, filename)
+            if not os.path.exists(filepath):
+                with open(filepath, 'w') as f:
+                    f.write(content)
 
     def start(self):
         """Start the network"""
         try:
-            info('*** Network not built yet, building now\n')
+            info('*** Building network\n')
             self.build()
             
-            # Start the network
             info('*** Starting network\n')
             self.net.start()
             
-            # Configure the network
             self.configure()
             
-            # Print network details
             info('*** Network details:\n')
             dumpNodeConnections(self.net.hosts)
             
-            # Wait for network to be ready
             info('\n*** Testing connectivity\n')
             self.net.pingAll()
             
-            # Test HTTP connectivity
             self._test_http()
             
             return self.net
@@ -457,42 +419,31 @@ except Exception as e:
             return None
     
     def _test_http(self):
-        """Test HTTP connectivity to the load balancer"""
+        """Test HTTP connectivity to servers and load balancer"""
         try:
-            info('\n*** Testing HTTP connection to load balancer\n')
+            info('\n*** Testing HTTP connections\n')
             h1 = self.net.get('h1')
             
-            # Test direct connection to each server
-            for i, server_node in enumerate(self.servers): # Renamed server to server_node to avoid conflict
+            # Test direct connections to servers
+            for i, server_node in enumerate(self.servers):
                 server_num = i + 1
-                info(f'*** Testing direct HTTP connection to server{server_num}\n')
-                # Check for the specific server ID string
+                info(f'*** Testing server{server_num}\n')
                 result = h1.cmd(f'wget -q -O - http://10.0.0.10{server_num}:8000/ --timeout=5 | grep "You are connected to Server {server_num}"')
                 if result.strip():
-                    info(f'*** Result from server{server_num}: Successfully connected and identified.\n')
-                    # Print a snippet of actual output for debugging
-                    info(f'*** Raw output snippet: {h1.cmd(f"wget -q -O - http://10.0.0.10{server_num}:8000/ --timeout=5 | head -n 10")}\n')
+                    info(f'*** Server{server_num}: OK\n')
                 else:
-                    info(f'*** Result from server{server_num}: Failed to identify correctly. Output: {h1.cmd(f"wget -q -O - http://10.0.0.10{server_num}:8000/ --timeout=5")}\n')
+                    info(f'*** Server{server_num}: Failed\n')
 
-            # Test load balancer multiple times to see distribution
-            info('*** Testing basic HTTP connection to load balancer (3 requests)\n')
+            # Test load balancer
+            info('*** Testing load balancer (3 requests)\n')
             for i in range(3):
                 result = h1.cmd(f'wget -q -O - http://10.0.0.100:8000/?req={i} --timeout=5 | grep "You are connected to Server"')
-                info(f'*** Result from load balancer (req {i}): {result.strip()}\n')
+                info(f'*** LB request {i}: {result.strip()}\n')
             
-            # Show load balancer debug log
-            info('*** Load balancer debug log (last 15 lines):\n')
-            lb_log = self.load_balancer.cmd('cat /tmp/loadbalancer_debug.log | tail -n 15')
+            # Show debug log
+            info('*** Load balancer debug log:\n')
+            lb_log = self.load_balancer.cmd('cat /tmp/loadbalancer_debug.log | tail -n 10')
             info(f'{lb_log}\n')
-            
-            # Test MPD file access
-            info('*** Testing MPD manifest access\n')
-            result = h1.cmd('wget -q -O - http://10.0.0.100:8000/bbb_30fps/bbb_30fps.mpd --timeout=5 | head -n 3')
-            if 'MPD' in result:
-                info('*** MPD file accessible\n')
-            else:
-                info(f'*** MPD file access failed. Output snippet: {result}\n')
             
         except Exception as e:
             info(f'*** Error testing HTTP: {str(e)}\n')
@@ -512,11 +463,9 @@ except Exception as e:
         """Stop the network"""
         if self.net:
             info('\n*** Stopping network\n')
-            # Stop load balancer
             if self.load_balancer:
                 self.load_balancer.cmd('pkill -f "python3 /tmp/load_balancer.py"')
             
-            # Stop HTTP servers
             for server in self.servers:
                 server.cmd('pkill -f "python3 -m http.server 8000"')
                 

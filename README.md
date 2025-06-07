@@ -15,21 +15,8 @@ The project builds a scalable network topology with:
 
 ## Network Topology
 
-```
-    Internet
-       |
-       | (NAT: 10.0.0.254)
-       |
-    +------+
-    |  s1  |  (Core Switch)
-    +------+
-    /  |   \
-   /   |    \  
-s8-s12 s2   s3-s7  (Edge Switches)
-  |    |     |
-clients LB  servers
-h1-h5       server1-server5
-```
+![Topology](assets/FlowMeMaybe.jpg)
+
 
 ## Features
 
