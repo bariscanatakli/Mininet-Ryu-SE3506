@@ -45,11 +45,11 @@ class VideoStreamingNetwork:
             self.net.addLink(s2, s1)
 
             # Servers ve kendi switch'leri
-            server1 = self.net.addHost('server1', ip='10.0.0.101/24')
-            server2 = self.net.addHost('server2', ip='10.0.0.102/24')
-            server3 = self.net.addHost('server3', ip='10.0.0.103/24')
-            server4 = self.net.addHost('server4', ip='10.0.0.104/24')
-            server5 = self.net.addHost('server5', ip='10.0.0.105/24')
+            server1 = self.net.addHost('server1', ip='10.0.0.101/24', mac='00:00:00:00:00:01')
+            server2 = self.net.addHost('server2', ip='10.0.0.102/24', mac='00:00:00:00:00:02')
+            server3 = self.net.addHost('server3', ip='10.0.0.103/24', mac='00:00:00:00:00:03')
+            server4 = self.net.addHost('server4', ip='10.0.0.104/24', mac='00:00:00:00:00:04')
+            server5 = self.net.addHost('server5', ip='10.0.0.105/24', mac='00:00:00:00:00:05')
 
             # Add servers to the list (only the ones we actually use)
             self.servers = [server1, server2, server3]
@@ -133,10 +133,9 @@ class VideoStreamingNetwork:
                 server_num = i + 1
                 server_ip = f'10.0.0.10{server_num}'
                 server_doc_root = f'/tmp/server_www/s{server_num}'
-                server.cmd(f'mkdir -p {server_doc_root}')
-                server.cmd(f'ln -sf /home/mininet/flowMeMaybe/dash_network_project/Mininet-Ryu-SE3506/bbb_30fps {server_doc_root}/video')
+                server.cmd(f'mkdir -p {server_doc_root}/video') # Ensure the 'video' directory exists
+                server.cmd(f'ln -sf /home/mininet/flowMeMaybe/dash_network_project/Mininet-Ryu-SE3506/bbb_30fps/* {server_doc_root}/video/')
 
-                
                 player_link = f'/simple_player.html?mpd=/video/bbb_30fps/bbb_30fps.mpd'
 
                 server_id_content = (

@@ -100,12 +100,11 @@ class VideoStreamingNetwork:
                 server_num = i + 1
                 server_ip = f'10.0.0.10{server_num}'
                 server_doc_root = f'/tmp/server_www/s{server_num}'
-                server.cmd(f'mkdir -p {server_doc_root}')
-                server.cmd(f'ln -sf /home/mininet/flowMeMaybe/dash_network_project/Mininet-Ryu-SE3506/bbb_30fps {server_doc_root}/video')
+                server.cmd(f'mkdir -p {server_doc_root}/video') # Ensure the 'video' directory exists
+                server.cmd(f'ln -sf /home/mininet/flowMeMaybe/dash_network_project/Mininet-Ryu-SE3506/bbb_30fps/* {server_doc_root}/video/')
 
-                
                 player_link = f'/simple_player.html?mpd=/video/bbb_30fps/bbb_30fps.mpd'
-
+                
                 server_id_content = (
                     f'<!DOCTYPE html>\n'
                     f'<html>\n'

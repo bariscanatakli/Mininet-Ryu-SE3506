@@ -2,13 +2,15 @@ from ryu.base import app_manager
 from ryu.controller import ofp_event
 from ryu.controller.handler import CONFIG_DISPATCHER, MAIN_DISPATCHER, set_ev_cls
 from ryu.ofproto import ofproto_v1_3
-from ryu.lib.packet import packet, ethernet, ipv4
+from ryu.lib.packet import packet, ethernet, ipv4, ether_types
 
-class RoundRobinLoadBalancer(app_manager.RyuApp):
+
+class SmartLoadBalancerSwitch(app_manager.RyuApp):
     OFP_VERSIONS = [ofproto_v1_3.OFP_VERSION]
 
     def __init__(self, *args, **kwargs):
-        super(RoundRobinLoadBalancer, self).__init__(*args, **kwargs)
+        super(SmartLoadBalancerSwitch, self).__init__(*args, **kwargs)
+        self.mac_to_port = {}
         self.server_pool = [
             {'ip': '10.0.0.101', 'mac': '00:00:00:00:00:01'},
             {'ip': '10.0.0.102', 'mac': '00:00:00:00:00:02'},
@@ -18,9 +20,8 @@ class RoundRobinLoadBalancer(app_manager.RyuApp):
         ]
         self.virtual_ip = '10.0.0.100'
         self.virtual_mac = 'AA:BB:CC:DD:EE:FF'
-        self.rr_index = 0  # Round Robin index
-        self.rr_limit = len(self.server_pool) # Round Robin limit
-        self.logger.info("Round Robin Load Balancer started. VIP: %s", self.virtual_ip)
+        self.rr_index = 0  # For round robin
+        self.logger.info("Smart LoadBalancer Switch started. VIP: %s", self.virtual_ip)
 
     @set_ev_cls(ofp_event.EventOFPSwitchFeatures, CONFIG_DISPATCHER)
     def switch_features_handler(self, ev):
@@ -28,14 +29,17 @@ class RoundRobinLoadBalancer(app_manager.RyuApp):
         ofproto = datapath.ofproto
         parser = datapath.ofproto_parser
 
-        # send everything to controller
+        # Table-miss: Tüm eşleşmeyenleri controller'a gönder
         match = parser.OFPMatch()
-        actions = [parser.OFPActionOutput(ofproto.OFPP_CONTROLLER, ofproto.OFPCML_NO_BUFFER)]
+        actions = [parser.OFPActionOutput(ofproto.OFPP_CONTROLLER,
+                                          ofproto.OFPCML_NO_BUFFER)]
         self.add_flow(datapath, 0, match, actions)
+        self.logger.info("Switch %s connected. Table-miss flow entry installed.", datapath.id)
 
     def add_flow(self, datapath, priority, match, actions, buffer_id=None):
         ofproto = datapath.ofproto
         parser = datapath.ofproto_parser
+
         inst = [parser.OFPInstructionActions(ofproto.OFPIT_APPLY_ACTIONS, actions)]
         if buffer_id:
             mod = parser.OFPFlowMod(datapath=datapath, buffer_id=buffer_id,
@@ -51,39 +55,70 @@ class RoundRobinLoadBalancer(app_manager.RyuApp):
         datapath = msg.datapath
         ofproto = datapath.ofproto
         parser = datapath.ofproto_parser
+        in_port = msg.match['in_port']
 
         pkt = packet.Packet(msg.data)
         eth = pkt.get_protocol(ethernet.ethernet)
         ip = pkt.get_protocol(ipv4.ipv4)
 
-        # if received packet is an IP packet and receiver ip is LB's IP (VIP)
+        # 1. Eğer LLDP ise ignore et
+        if eth.ethertype == ether_types.ETH_TYPE_LLDP:
+            return
+
+        # 2. Eğer IP varsa ve VIP'ye geliyorsa: Load Balancer
         if ip and ip.dst == self.virtual_ip:
-            backend = self.server_pool[self.rr_index]
-            
-            self.rr_index = (self.rr_index + 1) % (self.rr_limit)
+            backend = self.server_pool[self.rr_index]      # Round Robin (değiştirmek istersen random.choice(self.server_pool) yaz)
+            self.rr_index = (self.rr_index + 1) % len(self.server_pool)
+            self.logger.info("LB: Client %s -> Backend %s", ip.src, backend['ip'])
 
-            self.logger.info("Client %s -> Backend %s", ip.src, backend['ip'])
-            
-              # packet is routing to MAC and IP of backend
+            # VIP -> Backend yönlendirme flow'u
             actions = [
-                parser.OFPActionSetField(ipv4_dst=backend['ip']),   
-                parser.OFPActionSetField(eth_dst=backend['mac']),   
-                parser.OFPActionOutput(ofproto.OFPP_FLOOD)           # forward to all ports (flooding)
+                parser.OFPActionSetField(ipv4_dst=backend['ip']),
+                parser.OFPActionSetField(eth_dst=backend['mac']),
+                parser.OFPActionOutput(ofproto.OFPP_FLOOD)
             ]
-
-            # IP(client) and VIP(load balancer)
             match = parser.OFPMatch(eth_type=0x0800, ipv4_dst=self.virtual_ip)
-            # add flow on switch and forward to choosen (random) backend server
             self.add_flow(datapath, 10, match, actions)
-            # IDK packet out
-            #* It's necessary for starting of each flow.
             out = parser.OFPPacketOut(
                 datapath=datapath,
                 buffer_id=msg.buffer_id,
-                in_port=msg.match['in_port'],
+                in_port=in_port,
                 actions=actions,
                 data=msg.data
             )
-            # send to switch
-            datapath.send_msg(out) 
+            datapath.send_msg(out)
+            return
 
+        # 3. Diğer tüm trafik: L2 switch (öğrenen MAC)
+        dst = eth.dst
+        src = eth.src
+
+        dpid = datapath.id
+        self.mac_to_port.setdefault(dpid, {})
+        # MAC öğrenme
+        self.mac_to_port[dpid][src] = in_port
+
+        # Eğer hedef MAC öğrenildiyse oraya, yoksa flood
+        if dst in self.mac_to_port[dpid]:
+            out_port = self.mac_to_port[dpid][dst]
+        else:
+            out_port = ofproto.OFPP_FLOOD
+
+        actions = [parser.OFPActionOutput(out_port)]
+
+        # PacketIn'i azaltmak için flow ekle (L2)
+        if out_port != ofproto.OFPP_FLOOD:
+            match = parser.OFPMatch(in_port=in_port, eth_dst=dst, eth_src=src)
+            if msg.buffer_id != ofproto.OFP_NO_BUFFER:
+                self.add_flow(datapath, 1, match, actions, msg.buffer_id)
+                return
+            else:
+                self.add_flow(datapath, 1, match, actions)
+        data = None
+        if msg.buffer_id == ofproto.OFP_NO_BUFFER:
+            data = msg.data
+
+        out = parser.OFPPacketOut(
+            datapath=datapath, buffer_id=msg.buffer_id,
+            in_port=in_port, actions=actions, data=data)
+        datapath.send_msg(out)
