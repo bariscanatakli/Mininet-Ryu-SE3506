@@ -1,451 +1,248 @@
-home/mininet/flowMeMaybe/dash_network_project/network_stats.html -->
 <!DOCTYPE html>
-<html lang="en">
+<html>
 <head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Network Statistics</title>
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.2.3/dist/css/bootstrap.min.css">
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <style>
-        body {
-            padding-top: 70px;
-        }
-        .chart-container {
-            position: relative;
-            height: 300px;
-            width: 100%;
-            margin-bottom: 20px;
-        }
-        .stats-card {
-            height: 100%;
-        }
-        .network-status {
-            padding: 10px;
-            border-radius: 5px;
-            margin-bottom: 10px;
-            font-weight: bold;
-        }
-        .status-good {
-            background-color: #d4edda;
-            color: #155724;
-        }
-        .status-average {
-            background-color: #fff3cd;
-            color: #856404;
-        }
-        .status-poor {
-            background-color: #f8d7da;
-            color: #721c24;
-        }
-        .host-card {
-            margin-bottom: 15px;
-        }
-        .refresh-btn {
-            margin-bottom: 15px;
-        }
+        body { font-family: Arial, sans-serif; margin: 0; padding: 20px; }
+        .container { max-width: 1000px; margin: 0 auto; }
+        .card { border: 1px solid #ddd; border-radius: 4px; margin-bottom: 20px; padding: 15px; }
+        table { width: 100%; border-collapse: collapse; }
+        table, th, td { border: 1px solid #ddd; }
+        th, td { padding: 10px; text-align: left; }
+        th { background-color: #f2f2f2; }
+        button { background-color: #3498db; color: white; border: none; padding: 8px 12px; 
+                cursor: pointer; margin-right: 10px; border-radius: 4px; }
+        button:hover { background-color: #2980b9; }
+        pre { background-color: #f8f9fa; padding: 10px; border-radius: 4px; overflow: auto; }
+        .success { color: green; }
+        .error { color: red; }
+        .loading { color: blue; }
     </style>
 </head>
 <body>
-    <nav class="navbar navbar-expand-lg navbar-dark bg-primary fixed-top">
-        <div class="container">
-            <a class="navbar-brand" href="index.html">DASH Network Project</a>
-            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
-                <span class="navbar-toggler-icon"></span>
-            </button>
-            <div class="collapse navbar-collapse" id="navbarNav">
-                <ul class="navbar-nav">
-                    <li class="nav-item">
-                        <a class="nav-link" href="index.html">Home</a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link" href="simple_player.html">Simple Player</a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link" href="enhanced_player.html">Enhanced Player</a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link active" href="network_stats.html">Network Stats</a>
-                    </li>
-                </ul>
-            </div>
-        </div>
-    </nav>
-
     <div class="container">
-        <h1 class="mb-4">Network Statistics</h1>
+        <h1>Network Statistics Dashboard</h1>
+        <p><a href="/">← Back to Main Dashboard</a></p>
         
-        <div class="d-flex justify-content-between mb-3">
-            <div>
-                <button id="refreshBtn" class="btn btn-primary">
-                    <i class="bi bi-arrow-clockwise"></i> Refresh Stats
-                </button>
-            </div>
-            <div>
-                <div class="form-check form-check-inline">
-                    <input class="form-check-input" type="checkbox" id="autoRefresh" value="option1">
-                    <label class="form-check-label" for="autoRefresh">Auto Refresh (5s)</label>
-                </div>
-            </div>
+        <div class="card">
+            <h2>Load Balancer Status</h2>
+            <p><strong>Endpoint:</strong> <code>http://10.0.0.100:8000/</code></p>
+            <p><strong>CORS:</strong> Enabled on Load Balancer</p>
+            <p><strong>Content Type Override:</strong> Yes for MPD and video files</p>
+            <p><strong>HEAD Method Support:</strong> Yes</p>
         </div>
         
-        <div class="row">
-            <div class="col-lg-8">
-                <div class="card mb-4">
-                    <div class="card-header">Network Throughput</div>
-                    <div class="card-body">
-                        <div class="chart-container">
-                            <canvas id="throughputChart"></canvas>
-                        </div>
-                    </div>
-                </div>
-                
-                <div class="card mb-4">
-                    <div class="card-header">Link Utilization</div>
-                    <div class="card-body">
-                        <div class="chart-container">
-                            <canvas id="utilizationChart"></canvas>
-                        </div>
-                    </div>
-                </div>
-                
-                <div class="card">
-                    <div class="card-header">Packet Loss</div>
-                    <div class="card-body">
-                        <div class="chart-container">
-                            <canvas id="packetLossChart"></canvas>
-                        </div>
-                    </div>
-                </div>
-            </div>
-            
-            <div class="col-lg-4">
-                <div class="card mb-4">
-                    <div class="card-header">Network Status</div>
-                    <div class="card-body">
-                        <div id="networkStatus" class="network-status status-good">
-                            Network Performing Well
-                        </div>
-                        
-                        <table class="table table-sm">
-                            <tbody>
-                                <tr>
-                                    <td>Average Throughput:</td>
-                                    <td><span id="avgThroughput">12.4</span> Mbps</td>
-                                </tr>
-                                <tr>
-                                    <td>Average Latency:</td>
-                                    <td><span id="avgLatency">24</span> ms</td>
-                                </tr>
-                                <tr>
-                                    <td>Packet Loss:</td>
-                                    <td><span id="packetLoss">0.2</span>%</td>
-                                </tr>
-                                <tr>
-                                    <td>Active Flows:</td>
-                                    <td><span id="activeFlows">3</span></td>
-                                </tr>
-                                <tr>
-                                    <td>Last Updated:</td>
-                                    <td><span id="lastUpdated">Just now</span></td>
-                                </tr>
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-                
-                <div class="card mb-4">
-                    <div class="card-header">Host Statistics</div>
-                    <div class="card-body">
-                        <div id="hostStats">
-                            <!-- Host statistics will be dynamically added here -->
-                            <div class="card host-card">
-                                <div class="card-body">
-                                    <h5 class="card-title">h1 (10.0.0.1)</h5>
-                                    <p class="mb-1">Throughput: <span class="fw-bold">7.2 Mbps</span></p>
-                                    <p class="mb-1">Traffic Sent: <span class="fw-bold">42.8 MB</span></p>
-                                    <p class="mb-0">Traffic Received: <span class="fw-bold">103.5 MB</span></p>
-                                </div>
-                            </div>
-                            
-                            <div class="card host-card">
-                                <div class="card-body">
-                                    <h5 class="card-title">h2 (10.0.0.2)</h5>
-                                    <p class="mb-1">Throughput: <span class="fw-bold">4.5 Mbps</span></p>
-                                    <p class="mb-1">Traffic Sent: <span class="fw-bold">12.3 MB</span></p>
-                                    <p class="mb-0">Traffic Received: <span class="fw-bold">58.7 MB</span></p>
-                                </div>
-                            </div>
-                            
-                            <div class="card host-card">
-                                <div class="card-body">
-                                    <h5 class="card-title">h3 (10.0.0.3)</h5>
-                                    <p class="mb-1">Throughput: <span class="fw-bold">1.8 Mbps</span></p>
-                                    <p class="mb-1">Traffic Sent: <span class="fw-bold">4.2 MB</span></p>
-                                    <p class="mb-0">Traffic Received: <span class="fw-bold">22.1 MB</span></p>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-                
-                <div class="card">
-                    <div class="card-header">Controller Status</div>
-                    <div class="card-body">
-                        <div class="d-flex align-items-center mb-3">
-                            <div class="me-3">
-                                <span class="badge bg-success rounded-pill">Active</span>
-                            </div>
-                            <div>
-                                <strong>Ryu Controller</strong><br>
-                                <small class="text-muted">127.0.0.1:6653</small>
-                            </div>
-                        </div>
-                        
-                        <p class="mb-1">Connected Switches: <span class="fw-bold">3</span></p>
-                        <p class="mb-1">Active Flows: <span class="fw-bold">12</span></p>
-                        <p class="mb-0">QoS Rules: <span class="fw-bold">4</span></p>
-                    </div>
-                </div>
-            </div>
+        <div class="card">
+            <h2>Server Configuration</h2>
+            <table id="serverTable">
+                <tr>
+                    <th>Server</th>
+                    <th>IP Address</th>
+                    <th>Status</th>
+                    <th>Response Time</th>
+                </tr>
+                <tr>
+                    <td>Load Balancer</td>
+                    <td>10.0.0.100:8000</td>
+                    <td id="lb-status">Checking...</td>
+                    <td id="lb-time">-</td>
+                </tr>
+                <tr>
+                    <td>Server 1</td>
+                    <td>10.0.0.101:8000</td>
+                    <td id="s1-status">Checking...</td>
+                    <td id="s1-time">-</td>
+                </tr>
+                <tr>
+                    <td>Server 2</td>
+                    <td>10.0.0.102:8000</td>
+                    <td id="s2-status">Checking...</td>
+                    <td id="s2-time">-</td>
+                </tr>
+                <tr>
+                    <td>Server 3</td>
+                    <td>10.0.0.103:8000</td>
+                    <td id="s3-status">Checking...</td>
+                    <td id="s3-time">-</td>
+                </tr>
+                <tr>
+                    <td>Server 4</td>
+                    <td>10.0.0.104:8000</td>
+                    <td id="s4-status">Checking...</td>
+                    <td id="s4-time">-</td>
+                </tr>
+                <tr>
+                    <td>Server 5</td>
+                    <td>10.0.0.105:8000</td>
+                    <td id="s5-status">Checking...</td>
+                    <td id="s5-time">-</td>
+                </tr>
+            </table>
+            <p><button onclick="checkAllServers()">Refresh Server Status</button></p>
+        </div>
+        
+        <div class="card">
+            <h2>Header Validation</h2>
+            <button onclick="validateHeaders()">Test DASH Headers</button>
+            <div id="validationResults"></div>
+        </div>
+        
+        <div class="card">
+            <h2>Load Balancer Distribution Test</h2>
+            <p>This test will make multiple requests to see if the load balancer distributes them across servers.</p>
+            <button onclick="testLoadBalancing()">Run Load Balancing Test</button>
+            <div id="lbTestResults"></div>
         </div>
     </div>
-
+    
     <script>
-        document.addEventListener("DOMContentLoaded", function() {
-            // Set up charts
-            function setupCharts() {
-                // Throughput chart
-                var throughputCtx = document.getElementById('throughputChart').getContext('2d');
-                var throughputChart = new Chart(throughputCtx, {
-                    type: 'line',
-                    data: {
-                        labels: generateTimeLabels(10),
-                        datasets: [
-                            {
-                                label: 'h1 Throughput',
-                                data: generateRandomData(10, 5, 10),
-                                borderColor: 'rgb(54, 162, 235)',
-                                backgroundColor: 'rgba(54, 162, 235, 0.1)',
-                                fill: true,
-                                tension: 0.4
-                            },
-                            {
-                                label: 'h2 Throughput',
-                                data: generateRandomData(10, 3, 7),
-                                borderColor: 'rgb(75, 192, 192)',
-                                backgroundColor: 'rgba(75, 192, 192, 0.1)',
-                                fill: true,
-                                tension: 0.4
-                            },
-                            {
-                                label: 'h3 Throughput',
-                                data: generateRandomData(10, 1, 3),
-                                borderColor: 'rgb(255, 159, 64)',
-                                backgroundColor: 'rgba(255, 159, 64, 0.1)',
-                                fill: true,
-                                tension: 0.4
-                            }
-                        ]
-                    },
-                    options: {
-                        responsive: true,
-                        maintainAspectRatio: false,
-                        scales: {
-                            y: {
-                                beginAtZero: true,
-                                title: {
-                                    display: true,
-                                    text: 'Mbps'
-                                }
-                            },
-                            x: {
-                                title: {
-                                    display: true,
-                                    text: 'Time'
-                                }
-                            }
-                        },
-                        interaction: {
-                            mode: 'index',
-                            intersect: false
-                        }
-                    }
+    // When page loads, check server status
+    window.onload = function() {
+        checkAllServers();
+    };
+    
+    function checkServer(url, serverName) {
+        const statusId = `${serverName}-status`;
+        const timeId = `${serverName}-time`;
+        
+        document.getElementById(statusId).textContent = 'Testing...';
+        document.getElementById(statusId).className = 'loading';
+        
+        const startTime = performance.now();
+        
+        fetch(url, { method: 'HEAD' })
+            .then(response => {
+                const endTime = performance.now();
+                const responseTime = (endTime - startTime).toFixed(0);
+                
+                document.getElementById(statusId).textContent = 'Online ✓';
+                document.getElementById(statusId).className = 'success';
+                document.getElementById(timeId).textContent = `${responseTime} ms`;
+            })
+            .catch(error => {
+                document.getElementById(statusId).textContent = `Error: ${error.message}`;
+                document.getElementById(statusId).className = 'error';
+                document.getElementById(timeId).textContent = '-';
+            });
+    }
+    
+    function checkAllServers() {
+        // Check load balancer
+        checkServer('/', 'lb');
+        
+        // We can't directly check backend servers from browser due to same-origin policy
+        // In a real environment, you'd make these requests from the load balancer
+        document.getElementById('s1-status').textContent = 'Hidden (Backend)';
+        document.getElementById('s2-status').textContent = 'Hidden (Backend)';
+        document.getElementById('s3-status').textContent = 'Hidden (Backend)';
+        document.getElementById('s4-status').textContent = 'Hidden (Backend)';
+        document.getElementById('s5-status').textContent = 'Hidden (Backend)';
+    }
+    
+    async function validateHeaders() {
+        const results = document.getElementById('validationResults');
+        results.innerHTML = '<p class="loading">Validating headers...</p>';
+        
+        try {
+            // Test MPD file
+            const mpdResponse = await fetch('/video/bbb_30fps.mpd');
+            const mpdContentType = mpdResponse.headers.get('content-type');
+            const mpdCors = mpdResponse.headers.get('access-control-allow-origin');
+            
+            // Test video segment
+            const segmentResponse = await fetch('/video/bbb_30fps_480x270_600k/bbb_30fps_480x270_600k_0.m4v', 
+                { method: 'HEAD' });
+            const segmentContentType = segmentResponse.headers.get('content-type');
+            const segmentCors = segmentResponse.headers.get('access-control-allow-origin');
+            
+            results.innerHTML = `
+                <h3>Header Validation Results</h3>
+                <table>
+                    <tr>
+                        <th>File Type</th>
+                        <th>Content-Type</th>
+                        <th>Expected Value</th>
+                        <th>CORS Header</th>
+                        <th>Status</th>
+                    </tr>
+                    <tr>
+                        <td>MPD</td>
+                        <td>${mpdContentType || 'Not found'}</td>
+                        <td>application/dash+xml</td>
+                        <td>${mpdCors || 'Not found'}</td>
+                        <td>${(mpdContentType === 'application/dash+xml' && mpdCors === '*') ? 
+                              '<span class="success">✓ OK</span>' : 
+                              '<span class="error">❌ Failed</span>'}</td>
+                    </tr>
+                    <tr>
+                        <td>Video Segment</td>
+                        <td>${segmentContentType || 'Not found'}</td>
+                        <td>video/mp4</td>
+                        <td>${segmentCors || 'Not found'}</td>
+                        <td>${(segmentContentType === 'video/mp4' && segmentCors === '*') ? 
+                              '<span class="success">✓ OK</span>' : 
+                              '<span class="error">❌ Failed</span>'}</td>
+                    </tr>
+                </table>
+            `;
+        } catch(e) {
+            results.innerHTML = `<p class="error">Error during validation: ${e.message}</p>`;
+        }
+    }
+    
+    async function testLoadBalancing() {
+        const results = document.getElementById('lbTestResults');
+        results.innerHTML = '<p class="loading">Testing load balancer distribution...</p>';
+        
+        const responses = [];
+        
+        try {
+            for(let i = 0; i < 10; i++) {
+                const startTime = performance.now();
+                const response = await fetch(`/?test=${i}&_=${Date.now()}`);
+                const endTime = performance.now();
+                
+                responses.push({
+                    requestNum: i + 1,
+                    status: response.status,
+                    time: (endTime - startTime).toFixed(0)
                 });
                 
-                // Utilization chart
-                var utilizationCtx = document.getElementById('utilizationChart').getContext('2d');
-                var utilizationChart = new Chart(utilizationCtx, {
-                    type: 'line',
-                    data: {
-                        labels: generateTimeLabels(10),
-                        datasets: [
-                            {
-                                label: 's1-s2 Link',
-                                data: generateRandomData(10, 30, 70),
-                                borderColor: 'rgb(255, 99, 132)',
-                                tension: 0.4
-                            },
-                            {
-                                label: 's1-s3 Link',
-                                data: generateRandomData(10, 20, 60),
-                                borderColor: 'rgb(54, 162, 235)',
-                                tension: 0.4
-                            }
-                        ]
-                    },
-                    options: {
-                        responsive: true,
-                        maintainAspectRatio: false,
-                        scales: {
-                            y: {
-                                beginAtZero: true,
-                                max: 100,
-                                title: {
-                                    display: true,
-                                    text: 'Utilization (%)'
-                                }
-                            },
-                            x: {
-                                title: {
-                                    display: true,
-                                    text: 'Time'
-                                }
-                            }
-                        }
-                    }
-                });
-                
-                // Packet loss chart
-                var packetLossCtx = document.getElementById('packetLossChart').getContext('2d');
-                var packetLossChart = new Chart(packetLossCtx, {
-                    type: 'bar',
-                    data: {
-                        labels: generateTimeLabels(10),
-                        datasets: [
-                            {
-                                label: 'Packet Loss (%)',
-                                data: generateRandomData(10, 0, 1, 1),
-                                backgroundColor: 'rgba(255, 99, 132, 0.7)',
-                                borderColor: 'rgb(255, 99, 132)',
-                                borderWidth: 1
-                            }
-                        ]
-                    },
-                    options: {
-                        responsive: true,
-                        maintainAspectRatio: false,
-                        scales: {
-                            y: {
-                                beginAtZero: true,
-                                max: 5,
-                                title: {
-                                    display: true,
-                                    text: 'Loss (%)'
-                                }
-                            }
-                        }
-                    }
-                });
-                
-                return {
-                    throughputChart: throughputChart,
-                    utilizationChart: utilizationChart,
-                    packetLossChart: packetLossChart
-                };
+                // Add a small delay between requests
+                await new Promise(resolve => setTimeout(resolve, 100));
             }
             
-            // Helper function to generate random data
-            function generateRandomData(count, min, max, decimals = 1) {
-                var data = [];
-                for (var i = 0; i < count; i++) {
-                    var value = (Math.random() * (max - min) + min).toFixed(decimals);
-                    data.push(parseFloat(value));
-                }
-                return data;
-            }
+            // Show results
+            let resultsHtml = `
+                <h3>Load Balancer Test Results</h3>
+                <p>10 requests made to test distribution</p>
+                <table>
+                    <tr>
+                        <th>Request #</th>
+                        <th>Status</th>
+                        <th>Response Time</th>
+                    </tr>
+            `;
             
-            // Helper function to generate time labels
-            function generateTimeLabels(count) {
-                var labels = [];
-                var now = new Date();
-                for (var i = count - 1; i >= 0; i--) {
-                    var time = new Date(now - i * 60000); // 1 minute intervals
-                    labels.push(time.getHours() + ':' + 
-                               (time.getMinutes() < 10 ? '0' : '') + time.getMinutes());
-                }
-                return labels;
-            }
-            
-            // Update network status display
-            function updateNetworkStatus(throughput, latency, packetLoss) {
-                var statusElement = document.getElementById('networkStatus');
-                
-                if (throughput > 10 && latency < 30 && packetLoss < 0.5) {
-                    statusElement.className = 'network-status status-good';
-                    statusElement.textContent = 'Network Performing Well';
-                } else if (throughput > 5 && latency < 50 && packetLoss < 2) {
-                    statusElement.className = 'network-status status-average';
-                    statusElement.textContent = 'Network Performance Average';
-                } else {
-                    statusElement.className = 'network-status status-poor';
-                    statusElement.textContent = 'Network Performance Poor';
-                }
-            }
-            
-            // Function to update all stats
-            function updateAllStats() {
-                // In a real implementation, this would fetch data from the network using AJAX
-                // For now, we'll use random data for demonstration purposes
-                
-                // Update summary stats
-                var throughput = (Math.random() * 10 + 5).toFixed(1);
-                var latency = Math.floor(Math.random() * 40 + 10);
-                var packetLoss = (Math.random() * 1).toFixed(2);
-                var flows = Math.floor(Math.random() * 10 + 2);
-                
-                document.getElementById('avgThroughput').textContent = throughput;
-                document.getElementById('avgLatency').textContent = latency;
-                document.getElementById('packetLoss').textContent = packetLoss;
-                document.getElementById('activeFlows').textContent = flows;
-                document.getElementById('lastUpdated').textContent = 'Just now';
-                
-                // Update network status indicator
-                updateNetworkStatus(parseFloat(throughput), latency, parseFloat(packetLoss));
-                
-                // Update charts (in a real implementation)
-                // In this demo, we're just showing static data
-                
-                return { throughput, latency, packetLoss };
-            }
-            
-            // Setup refresh functionality
-            var refreshBtn = document.getElementById('refreshBtn');
-            var autoRefreshCheckbox = document.getElementById('autoRefresh');
-            var autoRefreshInterval;
-            
-            refreshBtn.addEventListener('click', function() {
-                updateAllStats();
+            responses.forEach(r => {
+                resultsHtml += `
+                    <tr>
+                        <td>Request ${r.requestNum}</td>
+                        <td>${r.status === 200 ? 
+                             '<span class="success">200 OK</span>' : 
+                             `<span class="error">${r.status}</span>`}</td>
+                        <td>${r.time} ms</td>
+                    </tr>
+                `;
             });
             
-            autoRefreshCheckbox.addEventListener('change', function() {
-                if (this.checked) {
-                    // Enable auto refresh every 5 seconds
-                    autoRefreshInterval = setInterval(updateAllStats, 5000);
-                } else {
-                    // Disable auto refresh
-                    clearInterval(autoRefreshInterval);
-                }
-            });
+            resultsHtml += '</table>';
+            results.innerHTML = resultsHtml;
             
-            // Initialize charts
-            var charts = setupCharts();
-            
-            // Initial stats update
-            updateAllStats();
-        });
+        } catch(e) {
+            results.innerHTML = `<p class="error">Error during load balancer test: ${e.message}</p>`;
+        }
+    }
     </script>
-
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.2.3/dist/js/bootstrap.bundle.min.js"></script>
 </body>
 </html>

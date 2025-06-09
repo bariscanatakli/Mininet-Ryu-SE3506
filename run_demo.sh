@@ -77,7 +77,7 @@ sudo pkill -f "python3 /tmp/load_balancer.py" > /dev/null 2>&1
 
 # Start the Ryu controller
 echo -e "${YELLOW}Starting Ryu controller...${NC}"
-ryu-manager $RYU_PARAMS ./ryu_controller.py > outputs/ryu_controller.log 2>&1 &
+ryu-manager $RYU_PARAMS ./controller_scripts/random.py > outputs/ryu_controller.log 2>&1 &
 controller_pid=$!
 
 # Wait for controller to initialize

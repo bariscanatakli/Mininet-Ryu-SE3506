@@ -1,118 +1,104 @@
 <!DOCTYPE html>
-<html lang="en">
+<html>
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Simple DASH Player</title>
+    <script src="https://cdn.dashjs.org/latest/dash.all.min.js"></script>
     <style>
-        body {
-            font-family: Arial, sans-serif;
-            margin: 0;
-            padding: 20px;
-            background-color: #f5f5f5;
-        }
-        .container {
-            max-width: 1000px;
-            margin: 0 auto;
-            background: white;
-            padding: 20px;
-            border-radius: 8px;
-            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
-        }
-        video {
-            width: 100%;
-            height: auto;
-            background-color: #000;
-        }
-        .controls {
-            margin-top: 20px;
-            padding: 15px;
-            background-color: #ecf0f1;
-            border-radius: 4px;
-        }
-        .btn {
-            padding: 8px 16px;
-            margin: 5px;
-            background-color: #3498db;
-            color: white;
-            border: none;
-            border-radius: 4px;
-            cursor: pointer;
-        }
-        .btn:hover {
-            background-color: #2980b9;
-        }
-        .info {
-            margin-top: 15px;
-            font-size: 14px;
-            color: #666;
-        }
+        body { font-family: Arial, sans-serif; margin: 0; padding: 20px; }
+        .container { max-width: 800px; margin: 0 auto; }
+        .player-container { margin: 20px 0; }
+        button { background-color: #3498db; color: white; border: none; padding: 8px 12px; 
+                cursor: pointer; margin-right: 10px; border-radius: 4px; }
+        button:hover { background-color: #2980b9; }
+        pre { background-color: #f8f9fa; padding: 10px; border-radius: 4px; overflow: auto; }
     </style>
 </head>
 <body>
     <div class="container">
         <h1>Simple DASH Player</h1>
-        <video id="videoPlayer" controls>
-            Your browser does not support the video element.
-        </video>
+        <p><a href="/">← Back to Dashboard</a></p>
         
-        <div class="controls">
-            <button class="btn" onclick="loadVideo()">Load DASH Stream</button>
-            <button class="btn" onclick="window.location.href='/'">Back to Dashboard</button>
+        <div class="player-container">
+            <video id="videoPlayer" controls width="720" height="400"></video>
         </div>
         
-        <div class="info">
-            <h3>Player Information:</h3>
-            <p><strong>MPD URL:</strong> <span id="mpdUrl">Not loaded</span></p>
-            <p><strong>Status:</strong> <span id="status">Ready</span></p>
-            <p><strong>Current Server:</strong> Load balanced</p>
+        <div>
+            <button onclick="loadVideo()">Load Video</button>
+            <button onclick="testHeaders()">Test Headers</button>
         </div>
+        
+        <div id="testResult"></div>
     </div>
-
+    
     <script>
+    let player = null;
+    
     function loadVideo() {
-        const videoElement = document.getElementById('videoPlayer');
-        const urlParams = new URLSearchParams(window.location.search);
-        const mpdPath = urlParams.get('mpd') || '/video/bbb_30fps/bbb_30fps.mpd';
-        const mpdUrl = mpdPath.startsWith('http') ? mpdPath : window.location.origin + mpdPath;
-        
-        // Load DASH.js from CDN if not already loaded
-        if (typeof dashjs === 'undefined') {
-            const script = document.createElement('script');
-            script.src = 'https://cdn.dashjs.org/latest/dash.all.min.js';
-            script.onload = function() {
-                // Initialize player after DASH.js is loaded
-                initPlayer(videoElement, mpdUrl);
-            };
-            document.head.appendChild(script);
-        } else {
-            initPlayer(videoElement, mpdUrl);
+        try {
+            if (player) {
+                player.destroy();
+            }
+            
+            player = dashjs.MediaPlayer().create();
+            const video = document.getElementById('videoPlayer');
+            const mpd_url = '/video/bbb_30fps.mpd';
+            
+            player.initialize(video, mpd_url, true);
+            
+            // Add event listeners
+            player.on(dashjs.MediaPlayer.events.STREAM_INITIALIZED, function() {
+                document.getElementById('testResult').innerHTML += '<p>✅ Stream initialized successfully!</p>';
+            });
+            
+            player.on(dashjs.MediaPlayer.events.ERROR, function(e) {
+                document.getElementById('testResult').innerHTML += 
+                    `<p>❌ Player error: ${JSON.stringify(e)}</p>`;
+            });
+            
+            document.getElementById('testResult').innerHTML = '<p>🔄 Loading video...</p>';
+            
+        } catch(e) {
+            document.getElementById('testResult').innerHTML = `<p>❌ Error: ${e.message}</p>`;
         }
     }
     
-    function initPlayer(videoElement, mpdUrl) {
-        const player = dashjs.MediaPlayer().create();
-        player.initialize(videoElement, mpdUrl, true);
-        
-        // Add error handling
-        player.on("error", function(e) {
-            console.error("DASH.js Error:", e);
-            document.querySelector('.info').innerHTML = 
-                `<p style="color:red">Error loading video: ${e.error}</p>`;
-        });
-        
-        // Log success
-        player.on("canPlay", function() {
-            console.log("Video can now be played");
-            document.querySelector('.info').innerHTML = 
-                `<p style="color:green">Video loaded successfully</p>`;
-        });
+    async function testHeaders() {
+        const result = document.getElementById('testResult');
+        try {
+            const response = await fetch('/video/bbb_30fps.mpd');
+            const contentType = response.headers.get('content-type');
+            const cors = response.headers.get('access-control-allow-origin');
+            
+            result.innerHTML = `
+                <h3>Header Test Results:</h3>
+                <p><strong>Status:</strong> ${response.status} ${response.statusText}</p>
+                <p><strong>Content-Type:</strong> ${contentType || 'Not found'} 
+                   ${contentType === 'application/dash+xml' ? '✅' : '❌'}</p>
+                <p><strong>CORS:</strong> ${cors || 'Not found'} 
+                   ${cors === '*' ? '✅' : '❌'}</p>
+            `;
+                              
+            if (contentType === 'application/dash+xml' && cors === '*') {
+                result.innerHTML += '<p>✅ All headers are correct! Try loading the video.</p>';
+                
+                // MPD içeriğini göster
+                const text = await response.text();
+                result.innerHTML += `
+                    <h4>MPD Content Preview:</h4>
+                    <pre>${text.substring(0, 300)}...</pre>
+                `;
+            } else {
+                result.innerHTML += '<p>❌ Headers need fixing before video will work.</p>';
+            }
+        } catch(e) {
+            result.innerHTML = `<p>❌ Error: ${e.message}</p>`;
+        }
     }
     
-    // Auto-load if MPD parameter is provided
+    // Sayfa yüklendiğinde header testini otomatik çalıştır
     window.onload = function() {
-        loadVideo();
-    };
-</script>
+        testHeaders();
+    }
+    </script>
 </body>
 </html>

@@ -1,5 +1,4 @@
 #!/bin/bash
-# filepath: /home/mininet/flowMeMaybe/dash_network_project/Mininet-Ryu-SE3506/run_demo.sh
 
 GREEN='\033[0;32m'
 BLUE='\033[0;34m'
@@ -27,9 +26,9 @@ while [[ $# -gt 0 ]]; do
       ;;
     *)
       echo -e "${RED}Unknown option: $1${NC}"
-      echo "Usage: ./run_demo.sh [--debug] [--servers COUNT]"
+      echo "Usage: ./xrun_demo.sh [--debug] [--servers COUNT]"
       echo "  --debug: Enable debug logging"
-      echo "  --servers COUNT: Number of streaming servers (default: 3)"
+      echo "  --servers COUNT: Number of streaming servers (default: 5)"
       exit 1
       ;;
   esac
@@ -77,8 +76,6 @@ sudo pkill -f "python3 /tmp/load_balancer.py" > /dev/null 2>&1
 
 # Start the Ryu controller
 echo -e "${YELLOW}Starting Ryu controller...${NC}"
-# todo: düzelt
-#! ÇALIŞAN: ryu-manager $RYU_PARAMS ./ryu_controller.py > outputs/ryu_controller.log 2>&1 &
 ryu-manager $RYU_PARAMS ./controller_scripts/weighted_round_robin.py > outputs/ryu_controller.log 2>&1 &
 controller_pid=$!
 
@@ -104,9 +101,9 @@ fi
 TOPOLOGY_PARAMS="$TOPOLOGY_PARAMS --servers $SERVERS"
 echo -e "${YELLOW}Network will be configured with $SERVERS streaming servers and load balancer${NC}"
 
-# Start the network topology
-echo -e "${YELLOW}Starting network topology...${NC}"
-sudo python3 ./xnetwork_topology.py $TOPOLOGY_PARAMS 2>&1 | tee outputs/network_output.log
+# Start the network topology - YNetwork kullan
+echo -e "${YELLOW}Starting Y-network topology...${NC}"
+sudo python3 ./ynetwork_topology.py $TOPOLOGY_PARAMS 2>&1 | tee outputs/network_output.log
 exit_code=${PIPESTATUS[0]}
 
 if [ $exit_code -ne 0 ]; then

@@ -1,109 +1,76 @@
 <!DOCTYPE html>
-<html lang="en">
+<html>
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>DASH Streaming Network Dashboard</title>
+    <title>Enhanced DASH Streaming Dashboard</title>
     <style>
-        body {
-            font-family: Arial, sans-serif;
-            margin: 0;
-            padding: 20px;
-            background-color: #f5f5f5;
-        }
-        .header {
-            text-align: center;
-            background-color: #2c3e50;
-            color: white;
-            padding: 20px;
-            border-radius: 8px;
-            margin-bottom: 30px;
-        }
-        .dashboard-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-            gap: 20px;
-            max-width: 1200px;
-            margin: 0 auto;
-        }
-        .card {
-            background: white;
-            padding: 20px;
-            border-radius: 8px;
-            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
-            text-align: center;
-        }
-        .card h3 {
-            color: #2c3e50;
-            margin-top: 0;
-        }
-        .btn {
-            display: inline-block;
-            padding: 12px 24px;
-            background-color: #3498db;
-            color: white;
-            text-decoration: none;
-            border-radius: 4px;
-            margin: 10px;
-            transition: background-color 0.3s;
-        }
-        .btn:hover {
-            background-color: #2980b9;
-        }
-        .server-status {
-            margin: 10px 0;
-            padding: 10px;
-            border-radius: 4px;
-            background-color: #ecf0f1;
-        }
+        body { font-family: Arial, sans-serif; margin: 0; padding: 20px; line-height: 1.6; }
+        h1 { color: #2c3e50; }
+        .container { max-width: 1000px; margin: 0 auto; }
+        .card { border: 1px solid #ddd; padding: 15px; margin-bottom: 20px; border-radius: 4px; }
+        button { background-color: #3498db; color: white; border: none; padding: 8px 12px; 
+                cursor: pointer; border-radius: 4px; }
+        button:hover { background-color: #2980b9; }
+        pre { background-color: #f8f9fa; padding: 10px; border-radius: 4px; overflow: auto; }
     </style>
 </head>
 <body>
-    <div class="header">
-        <h1>DASH Video Streaming Network</h1>
-        <p>Software-Defined Network with Load Balancing</p>
-    </div>
-
-    <div class="dashboard-grid">
+    <div class="container">
+        <h1>Enhanced DASH Video Streaming Dashboard</h1>
+        
         <div class="card">
-            <h3>🎥 Video Players</h3>
-            <p>Access DASH streaming players</p>
-            <a href="/simple_player.html?mpd=/video/bbb_30fps/bbb_30fps.mpd" class="btn">Simple Player</a>
-            <a href="/enhanced_player.html?mpd=/video/bbb_30fps/bbb_30fps.mpd" class="btn">Enhanced Player</a>
-         
+            <h2>Available Players</h2>
+            <p><a href="/simple_player.html">🎬 Simple DASH Player</a> - Basic video player</p>
+            <p><a href="/enhanced_player.html">🎬 Enhanced DASH Player</a> - Advanced streaming metrics</p>
         </div>
 
         <div class="card">
-            <h3>📊 Network Monitoring</h3>
-            <p>View network statistics and performance</p>
-            <a href="/network_stats.html" class="btn">Network Stats</a>
+            <h2>Network Information</h2>
+            <p><a href="/network_stats.html">📊 Network Statistics</a> - View load balancer status</p>
+        </div>
+        
+        <div class="card">
+            <h2>Available MPD Endpoints (Load Balanced)</h2>
+            <ul>
+                <li><a href="/video/bbb_30fps.mpd" target="_blank">Big Buck Bunny MPD</a> - Main stream</li>
+            </ul>
         </div>
 
         <div class="card">
-            <h3>⚖️ Load Balancer</h3>
-            <p>This page is served through the load balancer</p>
-            <div class="server-status">
-                <strong>Current Server: Check network logs</strong>
-            </div>
-        </div>
-
-        <div class="card">
-            <h3>🔧 Server Information</h3>
-            <p>Backend streaming servers</p>
-            <div class="server-status">
-                Server 1: 10.0.0.101:8000<br>
-                Server 2: 10.0.0.102:8000<br>
-                Server 3: 10.0.0.103:8000
-            </div>
+            <h2>Test CORS and Content-Type Headers</h2>
+            <button onclick="testHeaders()">Test Headers</button>
+            <div id="headerResults"></div>
         </div>
     </div>
 
     <script>
-        // Add timestamp to show when page was loaded
-        document.addEventListener('DOMContentLoaded', function() {
-            const timestamp = new Date().toLocaleString();
-            console.log('Dashboard loaded at:', timestamp);
-        });
+    async function testHeaders() {
+        const results = document.getElementById('headerResults');
+        results.innerHTML = '<p>Testing headers...</p>';
+        
+        try {
+            const response = await fetch('/video/bbb_30fps.mpd');
+            const headers = [];
+            for (let [key, value] of response.headers.entries()) {
+                headers.push(`${key}: ${value}`);
+            }
+            
+            const contentType = response.headers.get('content-type');
+            const cors = response.headers.get('access-control-allow-origin');
+            
+            results.innerHTML = `
+                <h3>Response Headers:</h3>
+                <p><strong>Content-Type:</strong> ${contentType || 'Not found'} 
+                   ${contentType === 'application/dash+xml' ? '✅' : '❌ Should be application/dash+xml'}</p>
+                <p><strong>CORS:</strong> ${cors || 'Not found'} 
+                   ${cors === '*' ? '✅' : '❌ Not properly set'}</p>
+                <h4>All Headers:</h4>
+                <pre>${headers.join('
+')}</pre>
+            `;
+        } catch(e) {
+            results.innerHTML = `<p>Error: ${e.message}</p>`;
+        }
+    }
     </script>
 </body>
 </html>

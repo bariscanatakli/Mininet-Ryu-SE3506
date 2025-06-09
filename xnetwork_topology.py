@@ -9,6 +9,8 @@ from mininet.nodelib import NAT
 from mininet.util import dumpNodeConnections
 import time
 import os
+import subprocess
+import json
 import sys
 import traceback
 import argparse
@@ -30,7 +32,6 @@ class VideoStreamingNetwork:
         """Create network topology with load balancer and servers"""
         try:
             self.net = Mininet(controller=RemoteController, link=TCLink, waitConnected=True)
-            
             # Add controller
             info('*** Adding controller\n')
             self.net.addController('c0', ip=self.controller_ip, port=self.controller_port)
@@ -175,214 +176,339 @@ class VideoStreamingNetwork:
             info(f'*** Error configuring network: {str(e)}\n')
             traceback.print_exc()
 
-    def _configure_load_balancer(self):
-        """Configure a Python-based load balancer that also serves static files."""
+    # ... diğer kodlar aynı ...
+   # ...existing code...
+
+   # ...existing code...
+
+    def _configure_cors_load_balancer(self):
+        """Configure CORS-enabled load balancer"""
         try:
-            info('*** Configuring Python-based load balancer with static file serving\n')
-            
-            # Create dashboard directory and files
+            # Create dashboard files
             self._create_dashboard_files()
             
             lb_static_root = '/tmp/lb_static_www'
             self.load_balancer.cmd(f'mkdir -p {lb_static_root}')
             
-            # Copy dashboard files to load balancer
+            # Copy dashboard files
             project_root_path = os.path.dirname(os.path.abspath(__file__))
-            dashboard_files = [
-                "index.html", 
-                "simple_player.html", 
-                "enhanced_player.html", 
-                "network_stats.html",
-                "dash.all.debug.js"
-            ]
+            dashboard_files = ["index.html", "simple_player.html", "enhanced_player.html", "network_stats.html", "dash.all.debug.js"]
             
             for f_name in dashboard_files:
                 src_path = os.path.join(project_root_path, "dashboard", f_name)
                 if os.path.exists(src_path):
                     self.load_balancer.cmd(f'cp {src_path} {os.path.join(lb_static_root, f_name)}')
-                    info(f'Copied {f_name} to {lb_static_root} on lb\n')
-                else:
-                    info(f'Warning: Dashboard file {src_path} not found\n')
 
             server_list_str = ", ".join([f'"http://10.0.0.10{i+1}:8000"' for i in range(self.server_count)])
 
-            balancer_script = f'''#!/usr/bin/env python3
-import http.server
-import socketserver
-import urllib.request
-import urllib.parse
-import threading
-import time
-import sys
-import os
-
-# Server addresses - dynamically generated
-SERVERS = [{server_list_str}]
-current_server = 0
-server_lock = threading.Lock()
-
-LB_STATIC_ROOT = "{lb_static_root}"
-# Only serve dashboard files for specific paths, NOT root path
-STATIC_FILES_MAP = {{
-    "/dashboard": "index.html",
-    "/dashboard/": "index.html",
-    "/dashboard/index.html": "index.html",
-    "/simple_player.html": "simple_player.html",
-    "/enhanced_player.html": "enhanced_player.html",
-    "/network_stats.html": "network_stats.html",
-    "/dash.all.debug.js": "dash.all.debug.js"
-}}
-CONTENT_TYPES = {{
-    ".html": "text/html",
-    ".js": "application/javascript",
-    ".css": "text/css",
-    ".png": "image/png",
-    ".jpg": "image/jpeg",
-    ".ico": "image/x-icon"
-}}
-
-DEBUG_FILE_PATH = "/tmp/loadbalancer_debug.log"
-try:
-    DEBUG_FILE = open(DEBUG_FILE_PATH, "w")
-except IOError:
-    DEBUG_FILE = sys.stderr
-
-print(f"Load balancer starting. Servers: {{SERVERS}}. Static root: {{LB_STATIC_ROOT}}", file=DEBUG_FILE, flush=True)
-
-class LoadBalancer(http.server.BaseHTTPRequestHandler):
-    def log_message(self, format, *args):
-        print(f"Access: {{self.client_address[0]}} - {{format % args}}", file=DEBUG_FILE, flush=True)
-
-    def do_GET(self):
-        global current_server
-        path = self.path
-        
-        parsed_url = urllib.parse.urlparse(path)
-        base_path = parsed_url.path
-        
-        # Check if this is a request for a specific dashboard file
-        if base_path in STATIC_FILES_MAP:
-            try:
-                file_name = STATIC_FILES_MAP[base_path]
-                file_path = os.path.join(LB_STATIC_ROOT, file_name)
-                print(f"Serving dashboard file: {{file_path}} for request {{path}}", file=DEBUG_FILE, flush=True)
-                
-                if os.path.exists(file_path):
-                    with open(file_path, 'rb') as file:
-                        content = file.read()
-                    
-                    file_ext = os.path.splitext(file_name)[1]
-                    content_type = CONTENT_TYPES.get(file_ext, "text/plain")
-                    
-                    self.send_response(200)
-                    self.send_header('Content-type', content_type)
-                    self.send_header('Content-length', str(len(content)))
-                    self.end_headers()
-                    self.wfile.write(content)
-                    print(f"Successfully served dashboard file: {{file_path}}", file=DEBUG_FILE, flush=True)
-                    return
-                else:
-                    print(f"Dashboard file not found: {{file_path}}", file=DEBUG_FILE, flush=True)
-            except Exception as e:
-                print(f"Error serving dashboard file {{file_path}}: {{e}}", file=DEBUG_FILE, flush=True)
-        
-        # For all other requests (including root "/"), proxy to backend server
-        print(f"Proxying request {{path}} to backend server", file=DEBUG_FILE, flush=True)
-        
-        with server_lock:
-            server_url = SERVERS[current_server]
-            current_server = (current_server + 1) % len(SERVERS)
-            print(f"Selected server {{current_server}} (was {{(current_server-1) % len(SERVERS)}}): {{server_url}}", file=DEBUG_FILE, flush=True)
-        
-        try:
-            req_url = f"{{server_url}}{{path}}"
-            print(f"Full request URL: {{req_url}}", file=DEBUG_FILE, flush=True)
+            # CORS-enabled load balancer script with HEAD support and proper Content-Type override
+            #?----
             
-            req = urllib.request.Request(req_url)
-            for header_name in ["User-Agent", "Accept", "Accept-Language", "Accept-Encoding"]:
-                if header_name in self.headers:
-                    req.add_header(header_name, self.headers[header_name])
-            
-            response = urllib.request.urlopen(req, timeout=10)
-            
-            self.send_response(response.getcode())
-            for header, value in response.getheaders():
-                if header.lower() not in ['connection', 'transfer-encoding']:
-                    self.send_header(header, value)
-            self.end_headers()
-            response_data = response.read()
-            self.wfile.write(response_data)
-            
-            # Log which server responded
-            response_preview = response_data[:200].decode('utf-8', errors='replace')
-            print(f"Successfully proxied request to {{server_url}} - Response preview: {{response_preview[:100]}}...", file=DEBUG_FILE, flush=True)
-            
-        except Exception as e:
-            print(f"Error proxying to {{server_url}}: {{e}}", file=DEBUG_FILE, flush=True)
-            self.send_response(500)
-            self.send_header('Content-type', 'text/plain')
-            self.end_headers()
-            self.wfile.write(f"Load balancer error: {{str(e)}}".encode())
+           
+            # load_balancer.py'nin dosya yolu (aynı dizinde varsayıyorum)
+            load_balancer_script_path = './load_balancer.py'
 
-print("Load balancer script attempting to start on port 8000", file=DEBUG_FILE, flush=True)
-try:
-    server = socketserver.ThreadingTCPServer(("", 8000), LoadBalancer)
-    print("Load balancer successfully bound. Serving forever...", file=DEBUG_FILE, flush=True)
-    server.serve_forever()
-except Exception as e:
-    print(f"Failed to start load balancer server: {{e}}", file=DEBUG_FILE, flush=True)
-    sys.exit(1)
-'''
-            
-            # Write and start the load balancer script
-            self.load_balancer.cmd('cat > /tmp/load_balancer.py << EOF\n%s\nEOF' % balancer_script)
-            self.load_balancer.cmd('chmod +x /tmp/load_balancer.py')
-            self.load_balancer.cmd('pkill -f "python3 /tmp/load_balancer.py" || true')
-            self.load_balancer.cmd('python3 /tmp/load_balancer.py > /tmp/lb_stdout.log 2> /tmp/lb_stderr.log &')
-            time.sleep(2)
-            
-            pid_result = self.load_balancer.cmd('pgrep -f "python3 /tmp/load_balancer.py"')
-            if pid_result.strip():
-                info(f'*** Python load balancer is running with PID: {pid_result.strip()}\n')
+            # Debug log dosyasının yolu (isteğe bağlı, load_balancer.py içinde ayarlanacak)
+            load_balancer_debug_log_path = "/tmp/loadbalancer_debug.log"
+
+            # Scriptin çalıştırılabilir olduğundan emin olalım (Linux/macOS için)
+            if os.path.exists(load_balancer_script_path):
+                # Eğer komut satırı ile 'python3' kullanarak çalıştırıyorsanız bu chmod gerekli olmayabilir
+                # Ancak doğrudan "./load_balancer.py" şeklinde çalıştırmak isterseniz gerekli olur.
+                os.chmod(load_balancer_script_path, 0o755) # Okuma, yazma, çalıştırma izni
             else:
-                info('*** Warning: Load balancer may not be running properly\n')
+                print(f"Hata: {load_balancer_script_path} bulunamadı! Lütfen dosyanın varlığını kontrol edin.")
+                exit(1)
+
+            # Balancer'ı ayrı bir işlem olarak başlatma fonksiyonu
+            def start_load_balancer():
+                print('*** Harici load balancer betiği başlatılıyor\n')
+                
+                # Python listesini JSON string'ine dönüştürün
+                # Eğer server_list_str zaten JSON string ise bu adımı atlayın.
+                # Örnek: server_list_json_argument = json.dumps(actual_server_list)
+                # Burada server_list_str zaten string olduğu için direkt kullanabiliriz.
+                server_list_json_argument = server_list_str 
+
+                try:
+                    # subprocess.Popen ile betiği arka planda başlat
+                    # stdout ve stderr'i /dev/null'a yönlendirmek, ana terminali temiz tutar.
+                    # Load balancer kendi debug dosyasına yazacaktır.
+                    process = subprocess.Popen(
+                        ['python3', load_balancer_script_path, server_list_json_argument, lb_static_root, load_balancer_debug_log_path],
+                        stdout=subprocess.DEVNULL, # Standart çıktıyı /dev/null'a yönlendir
+                        stderr=subprocess.DEVNULL, # Hata çıktısını /dev/null'a yönlendir
+                        preexec_fn=os.setsid # İşlemi bağımsız bir oturumda başlat, Mininet kapanınca da çalışmaya devam etsin
+                    )
+                    print(f"Load balancer işlemi başlatıldı (PID: {process.pid}). Loglar için: {load_balancer_debug_log_path}\n")
+                    return process # İşlem objesini döndür, daha sonra sonlandırmak için kullanılabilir
+                except FileNotFoundError:
+                    print(f"Hata: 'python3' komutu bulunamadı veya {load_balancer_script_path} dosyası mevcut değil.")
+                    return None
+                except Exception as e:
+                    print(f"Load balancer başlatılırken bir hata oluştu: {e}")
+                    return None
+
+
+            
+
+            #?----
+            # Write and start load balancer
+            self.load_balancer.cmd('cat > /tmp/cors_load_balancer.py << EOF\n%s\nEOF' % balancer_script)
+            self.load_balancer.cmd('chmod +x /tmp/cors_load_balancer.py')
+            self.load_balancer.cmd('pkill -f "python3 /tmp/cors_load_balancer.py" || true')
+            self.load_balancer.cmd('python3 /tmp/cors_load_balancer.py > /tmp/lb_stdout.log 2> /tmp/lb_stderr.log &')
+            time.sleep(3)
+            
+            pid_result = self.load_balancer.cmd('pgrep -f "python3 /tmp/cors_load_balancer.py"')
+            if pid_result.strip():
+                info(f'*** CORS Load balancer is running with PID: {pid_result.strip()}\n')
+            else:
+                info('*** Warning: CORS Load balancer may not be running properly\n')
                 
         except Exception as e:
-            info(f'*** Error configuring load balancer: {str(e)}\n')
+            info(f'*** Error configuring CORS load balancer: {str(e)}\n')
             traceback.print_exc()
 
+# ...existing code...
+
     def _create_dashboard_files(self):
-        """Create dashboard directory and basic HTML files"""
+        """Create enhanced dashboard files with DASH player"""
         dashboard_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "dashboard")
         os.makedirs(dashboard_dir, exist_ok=True)
         
-        # Create basic dashboard files if they don't exist
         files_to_create = {
             "index.html": """<!DOCTYPE html>
 <html><head><title>DASH Streaming Dashboard</title></head>
-<body><h1>DASH Video Streaming Network</h1>
-<p><a href="/simple_player.html">Simple Player</a></p>
-<p><a href="/enhanced_player.html">Enhanced Player</a></p>
+<body><h1>DASH Video Streaming Network with Load Balancing</h1>
+<p><a href="/simple_player.html">Simple DASH Player</a></p>
+<p><a href="/enhanced_player.html">Enhanced DASH Player</a></p>
 <p><a href="/network_stats.html">Network Statistics</a></p>
+<h2>Available MPD Endpoints (Load Balanced):</h2>
+<ul>
+<li><a href="/video/bbb_30fps.mpd" target="_blank">Big Buck Bunny MPD</a></li>
+</ul>
+<h2>Test CORS and Content-Type:</h2>
+<button onclick="testHeaders()">Test Headers</button>
+<div id="headerResults"></div>
+<script>
+async function testHeaders() {
+    const results = document.getElementById('headerResults');
+    results.innerHTML = '<p>Testing headers...</p>';
+    
+    try {
+        const response = await fetch('/video/bbb_30fps.mpd');
+        const headers = [];
+        for (let [key, value] of response.headers.entries()) {
+            headers.push(key + ': ' + value);
+        }
+        const contentType = response.headers.get('content-type');
+        const cors = response.headers.get('access-control-allow-origin');
+        
+        results.innerHTML = '<h3>Response Headers:</h3>' +
+                           '<p><strong>Content-Type:</strong> ' + (contentType || 'Not found') + 
+                           (contentType === 'application/dash+xml' ? ' ✅ Correct!' : ' ❌ Should be application/dash+xml') + '</p>' +
+                           '<p><strong>CORS:</strong> ' + (cors || 'Not found') + 
+                           (cors === '*' ? ' ✅ Enabled!' : ' ❌ Not properly set') + '</p>' +
+                           '<h4>All Headers:</h4><pre>' + headers.join('\\n') + '</pre>';
+    } catch(e) {
+        results.innerHTML = '<p>Error: ' + e.message + '</p>';
+    }
+}
+</script>
 </body></html>""",
+            
             "simple_player.html": """<!DOCTYPE html>
-<html><head><title>Simple DASH Player</title></head>
-<body><h1>Simple DASH Player</h1>
-<video controls width="640" height="360"></video>
-<script>/* Basic player implementation */</script>
-</body></html>""",
+<html>
+<head>
+    <title>Simple DASH Player</title>
+    <script src="https://cdn.dashjs.org/latest/dash.all.min.js"></script>
+</head>
+<body>
+    <h1>Simple DASH Player (Load Balanced with CORS)</h1>
+    <video id="videoPlayer" controls width="640" height="360"></video>
+    <p>MPD URL: <code>/video/bbb_30fps.mpd</code> (Load Balanced)</p>
+    <p><a href="/">Back to Dashboard</a></p>
+    
+    <h3>Player Controls:</h3>
+    <button onclick="loadVideo()">Load Video</button>
+    <button onclick="testHeaders()">Test Headers</button>
+    <div id="testResult"></div>
+    
+    <script>
+    let player = null;
+    
+    function loadVideo() {
+        try {
+            if (player) {
+                player.destroy();
+            }
+            player = dashjs.MediaPlayer().create();
+            const video = document.getElementById('videoPlayer');
+            const mpd_url = '/video/bbb_30fps.mpd';
+            
+            player.initialize(video, mpd_url, true);
+            
+            // Add event listeners
+            player.on(dashjs.MediaPlayer.events.STREAM_INITIALIZED, function() {
+                document.getElementById('testResult').innerHTML += '<p>✅ Stream initialized successfully!</p>';
+            });
+            
+            player.on(dashjs.MediaPlayer.events.ERROR, function(e) {
+                document.getElementById('testResult').innerHTML += '<p>❌ Player error: ' + JSON.stringify(e) + '</p>';
+            });
+            
+            document.getElementById('testResult').innerHTML = '<p>🔄 Loading video...</p>';
+            
+        } catch(e) {
+            document.getElementById('testResult').innerHTML = '<p>❌ Error: ' + e.message + '</p>';
+        }
+    }
+    
+    async function testHeaders() {
+        const result = document.getElementById('testResult');
+        try {
+            const response = await fetch('/video/bbb_30fps.mpd');
+            const contentType = response.headers.get('content-type');
+            const cors = response.headers.get('access-control-allow-origin');
+            
+            result.innerHTML = '<h4>Header Test Results:</h4>' +
+                              '<p><strong>Status:</strong> ' + response.status + ' ' + response.statusText + '</p>' +
+                              '<p><strong>Content-Type:</strong> ' + (contentType || 'Not found') + 
+                              (contentType === 'application/dash+xml' ? ' ✅' : ' ❌') + '</p>' +
+                              '<p><strong>CORS:</strong> ' + (cors || 'Not found') + 
+                              (cors === '*' ? ' ✅' : ' ❌') + '</p>';
+                              
+            if (contentType === 'application/dash+xml' && cors === '*') {
+                result.innerHTML += '<p>✅ All headers are correct! Try loading the video.</p>';
+            } else {
+                result.innerHTML += '<p>❌ Headers need fixing before video will work.</p>';
+            }
+        } catch(e) {
+            result.innerHTML = '<p>❌ Error: ' + e.message + '</p>';
+        }
+    }
+    </script>
+</body>
+</html>""",
+            
             "enhanced_player.html": """<!DOCTYPE html>
-<html><head><title>Enhanced DASH Player</title></head>
-<body><h1>Enhanced DASH Player</h1>
-<video controls width="640" height="360"></video>
-<div id="stats">Loading...</div>
-</body></html>""",
+<html>
+<head>
+    <title>Enhanced DASH Player</title>
+    <script src="https://cdn.dashjs.org/latest/dash.all.min.js"></script>
+</head>
+<body>
+    <h1>Enhanced DASH Player (Load Balanced)</h1>
+    <video id="videoPlayer" controls width="640" height="360"></video>
+    <div id="stats">
+        <h3>Playback Statistics</h3>
+        <p>Status: <span id="status">Ready</span></p>
+        <p>MPD URL: <code>/video/bbb_30fps.mpd</code></p>
+        <p>Load Balanced: Yes</p>
+        <p>CORS Enabled: Yes</p>
+        <p>Content-Type: <span id="contentType">Checking...</span></p>
+    </div>
+    <p><a href="/">Back to Dashboard</a></p>
+    
+    <script>
+    let player = dashjs.MediaPlayer().create();
+    const video = document.getElementById('videoPlayer');
+    const mpd_url = '/video/bbb_30fps.mpd';
+    
+    // Test headers first
+    fetch(mpd_url)
+        .then(response => {
+            const contentType = response.headers.get('content-type');
+            document.getElementById('contentType').textContent = contentType || 'Not found';
+            
+            if (contentType === 'application/dash+xml') {
+                // Initialize player
+                player.initialize(video, mpd_url, true);
+                document.getElementById('status').textContent = 'Loading...';
+                
+                player.on(dashjs.MediaPlayer.events.STREAM_INITIALIZED, function() {
+                    document.getElementById('status').textContent = 'Ready to play';
+                });
+                
+                player.on(dashjs.MediaPlayer.events.ERROR, function(e) {
+                    document.getElementById('status').textContent = 'Error: ' + e.error;
+                });
+            } else {
+                document.getElementById('status').textContent = 'Wrong Content-Type';
+            }
+        })
+        .catch(e => {
+            document.getElementById('status').textContent = 'Network Error';
+            document.getElementById('contentType').textContent = 'Error: ' + e.message;
+        });
+    </script>
+</body>
+</html>""",
+            
             "network_stats.html": """<!DOCTYPE html>
-<html><head><title>Network Statistics</title></head>
-<body><h1>Network Statistics</h1>
-<div id="stats">Network monitoring dashboard</div>
-</body></html>""",
-            "dash.all.debug.js": "/* DASH.js placeholder */"
+<html>
+<head>
+    <title>Network Statistics</title>
+</head>
+<body>
+    <h1>Network Statistics</h1>
+    <div id="stats">
+        <h3>Load Balancer Status</h3>
+        <p>Endpoint: <code>http://10.0.0.100:8000/</code></p>
+        <p>CORS: Enabled (Load Balancer)</p>
+        <p>Content-Type Override: Yes</p>
+        <p>MPD Access: <code>/video/bbb_30fps.mpd</code></p>
+        
+        <h3>Available Servers (Backend)</h3>
+        <ul id="serverList">
+            <li>Server 1: 10.0.0.101:8000 (Simple HTTP)</li>
+            <li>Server 2: 10.0.0.102:8000 (Simple HTTP)</li>
+            <li>Server 3: 10.0.0.103:8000 (Simple HTTP)</li>
+            <li>Server 4: 10.0.0.104:8000 (Simple HTTP)</li>
+            <li>Server 5: 10.0.0.105:8000 (Simple HTTP)</li>
+        </ul>
+        
+        <h3>Header Validation</h3>
+        <button onclick="validateHeaders()">Validate DASH Headers</button>
+        <div id="validationResults"></div>
+    </div>
+    <p><a href="/">Back to Dashboard</a></p>
+    
+    <script>
+    async function validateHeaders() {
+        const results = document.getElementById('validationResults');
+        results.innerHTML = '<p>Validating headers...</p>';
+        
+        try {
+            // Test MPD file
+            const mpdResponse = await fetch('/video/bbb_30fps.mpd');
+            const mpdContentType = mpdResponse.headers.get('content-type');
+            const mpdCors = mpdResponse.headers.get('access-control-allow-origin');
+            
+            // Test video segment
+            const segmentResponse = await fetch('/video/bbb_30fps_480x270_600k/bbb_30fps_480x270_600k_0.m4v');
+            const segmentContentType = segmentResponse.headers.get('content-type');
+            const segmentCors = segmentResponse.headers.get('access-control-allow-origin');
+            
+            results.innerHTML = '<h4>Validation Results:</h4>' +
+                               '<table border="1" style="border-collapse: collapse;">' +
+                               '<tr><th>File Type</th><th>Content-Type</th><th>Expected</th><th>CORS</th><th>Status</th></tr>' +
+                               '<tr><td>MPD</td><td>' + (mpdContentType || 'None') + '</td><td>application/dash+xml</td><td>' + (mpdCors || 'None') + '</td><td>' + 
+                               (mpdContentType === 'application/dash+xml' && mpdCors === '*' ? '✅ OK' : '❌ Failed') + '</td></tr>' +
+                               '<tr><td>Video Segment</td><td>' + (segmentContentType || 'None') + '</td><td>video/mp4</td><td>' + (segmentCors || 'None') + '</td><td>' + 
+                               (segmentContentType === 'video/mp4' && segmentCors === '*' ? '✅ OK' : '❌ Failed') + '</td></tr>' +
+                               '</table>';
+                               
+        } catch(e) {
+            results.innerHTML = '<p>❌ Error during validation: ' + e.message + '</p>';
+        }
+    }
+    </script>
+</body>
+</html>""",
+            
+            "dash.all.debug.js": "/* DASH.js library placeholder - Use CDN version in HTML files */"
         }
         
         for filename, content in files_to_create.items():
@@ -391,6 +517,7 @@ except Exception as e:
                 with open(filepath, 'w') as f:
                     f.write(content)
 
+# ...existing code...
     def start(self):
         """Start the network"""
         try:
@@ -471,6 +598,7 @@ except Exception as e:
             self.net.stop()
 
 if __name__ == '__main__':
+    #todo: parametre olarak scripti verebiliriz
     parser = argparse.ArgumentParser(description='Start DASH video streaming network topology with load balancing')
     parser.add_argument('--debug', action='store_true', help='Enable debug logging')
     parser.add_argument('--servers', type=int, default=3, help='Number of streaming servers (default: 3)')

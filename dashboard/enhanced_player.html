@@ -1,520 +1,227 @@
-/flowMeMaybe/dash_network_project/enhanced_player.html -->
 <!DOCTYPE html>
-<html lang="en">
+<html>
 <head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Enhanced DASH Player</title>
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.2.3/dist/css/bootstrap.min.css">
-    <script src="dash.all.debug.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.dashjs.org/latest/dash.all.min.js"></script>
     <style>
-        body {
-            padding-top: 70px;
-        }
-        #videoContainer {
-            max-width: 100%;
-            margin: 0 auto;
-        }
-        video {
-            width: 100%;
-        }
-        .chart-container {
-            position: relative;
-            height: 200px;
-            width: 100%;
-        }
-        .log-window {
-            height: 150px;
-            overflow-y: scroll;
-            background-color: #f8f9fa;
-            font-family: monospace;
-            padding: 10px;
-            border: 1px solid #ddd;
-            font-size: 0.85em;
-        }
-        .stats-value {
-            font-weight: bold;
-        }
-        .network-condition {
-            margin-bottom: 10px;
-        }
+        body { font-family: Arial, sans-serif; margin: 0; padding: 20px; }
+        .container { max-width: 960px; margin: 0 auto; }
+        .player-container { margin: 20px 0; }
+        .stats-panel { background-color: #f8f9fa; border: 1px solid #ddd; border-radius: 4px; 
+                      padding: 15px; margin-top: 20px; }
+        .stat-row { display: flex; margin-bottom: 10px; }
+        .stat-label { font-weight: bold; width: 200px; }
+        .stat-value { flex-grow: 1; }
+        .quality-switch { margin-top: 15px; }
+        button { background-color: #3498db; color: white; border: none; padding: 8px 12px; 
+                cursor: pointer; margin-right: 10px; border-radius: 4px; }
+        button:hover { background-color: #2980b9; }
+        select { padding: 8px; border-radius: 4px; border: 1px solid #ddd; }
     </style>
 </head>
 <body>
-    <nav class="navbar navbar-expand-lg navbar-dark bg-primary fixed-top">
-        <div class="container">
-            <a class="navbar-brand" href="index.html">DASH Network Project</a>
-            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
-                <span class="navbar-toggler-icon"></span>
-            </button>
-            <div class="collapse navbar-collapse" id="navbarNav">
-                <ul class="navbar-nav">
-                    <li class="nav-item">
-                        <a class="nav-link" href="index.html">Home</a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link" href="simple_player.html">Simple Player</a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link active" href="enhanced_player.html">Enhanced Player</a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link" href="network_stats.html">Network Stats</a>
-                    </li>
-                </ul>
-            </div>
-        </div>
-    </nav>
-
     <div class="container">
-        <h1 class="mb-4">Enhanced DASH Player</h1>
+        <h1>Enhanced DASH Player</h1>
+        <p><a href="/">← Back to Dashboard</a></p>
         
-        <div class="row">
-            <div class="col-lg-8">
-                <div id="videoContainer" class="mb-3">
-                    <video id="videoPlayer" controls></video>
-                </div>
-                
-                <div class="card mb-3">
-                    <div class="card-header">Video Selection</div>
-                    <div class="card-body">
-                        <div class="row">
-                            <div class="col-lg-8">
-                                <select id="videoSelect" class="form-select">
-                                    <option value="/bbb_30fps/bbb_30fps.mpd">Big Buck Bunny (Local)</option>
-                                   <option value="/video/bbb_30fps/bbb_30fps.mpd">Big Buck Bunny (30fps)</option>
-                                    <option value="https://dash.akamaized.net/envivio/EnvivioDash3/manifest.mpd">Envivio Test Stream</option>
-                                </select>
-                            </div>
-                            <div class="col-lg-4">
-                                <button id="loadButton" class="btn btn-primary w-100">Load Video</button>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-                
-                <div class="card mb-3">
-                    <div class="card-header">Bitrate History</div>
-                    <div class="card-body">
-                        <div class="chart-container">
-                            <canvas id="bitrateChart"></canvas>
-                        </div>
-                    </div>
-                </div>
-                
-                <div class="card mb-3">
-                    <div class="card-header">Buffer Level</div>
-                    <div class="card-body">
-                        <div class="chart-container">
-                            <canvas id="bufferChart"></canvas>
-                        </div>
-                    </div>
-                </div>
+        <div class="player-container">
+            <video id="videoPlayer" controls width="854" height="480"></video>
+        </div>
+        
+        <div class="quality-switch">
+            <label for="qualitySelect">Quality: </label>
+            <select id="qualitySelect" onchange="switchQuality()">
+                <option value="auto">Auto</option>
+                <!-- Options will be populated dynamically -->
+            </select>
+            <button onclick="toggleStats()">Toggle Stats</button>
+        </div>
+        
+        <div id="statsPanel" class="stats-panel">
+            <h3>Playback Statistics</h3>
+            <div class="stat-row">
+                <span class="stat-label">Status:</span>
+                <span class="stat-value" id="status">Initializing...</span>
             </div>
-            
-            <div class="col-lg-4">
-                <div class="card mb-3">
-                    <div class="card-header">Current Stats</div>
-                    <div class="card-body">
-                        <table class="table table-sm">
-                            <tbody>
-                                <tr>
-                                    <td>Video Bitrate:</td>
-                                    <td><span id="videoBitrate" class="stats-value">-</span> kbps</td>
-                                </tr>
-                                <tr>
-                                    <td>Buffer Level:</td>
-                                    <td><span id="bufferLevel" class="stats-value">-</span> seconds</td>
-                                </tr>
-                                <tr>
-                                    <td>Resolution:</td>
-                                    <td><span id="resolution" class="stats-value">-</span></td>
-                                </tr>
-                                <tr>
-                                    <td>Frame Rate:</td>
-                                    <td><span id="framerate" class="stats-value">-</span> fps</td>
-                                </tr>
-                                <tr>
-                                    <td>Download Speed:</td>
-                                    <td><span id="downloadSpeed" class="stats-value">-</span> Mbps</td>
-                                </tr>
-                                <tr>
-                                    <td>Latency:</td>
-                                    <td><span id="latency" class="stats-value">-</span> ms</td>
-                                </tr>
-                                <tr>
-                                    <td>Dropped Frames:</td>
-                                    <td><span id="droppedFrames" class="stats-value">-</span></td>
-                                </tr>
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-                
-                <div class="card mb-3">
-                    <div class="card-header">ABR Configuration</div>
-                    <div class="card-body">
-                        <div class="form-check mb-2">
-                            <input class="form-check-input" type="checkbox" id="useBufferOccupancy" checked>
-                            <label class="form-check-label" for="useBufferOccupancy">
-                                Use Buffer Based ABR
-                            </label>
-                        </div>
-                        <div class="mb-3">
-                            <label for="bufferToKeep" class="form-label">Buffer Length (seconds)</label>
-                            <input type="range" class="form-range" id="bufferToKeep" min="5" max="60" step="5" value="30">
-                            <div class="d-flex justify-content-between small">
-                                <span>5s</span>
-                                <span>30s</span>
-                                <span>60s</span>
-                            </div>
-                        </div>
-                        <button id="applyAbrSettings" class="btn btn-sm btn-primary">Apply Settings</button>
-                    </div>
-                </div>
-                
-                <div class="card mb-3">
-                    <div class="card-header">Simulate Network Conditions</div>
-                    <div class="card-body">
-                        <div class="network-condition">
-                            <button class="btn btn-sm btn-outline-danger mb-1 w-100" data-condition="poor">Poor Network</button>
-                            <small class="text-muted d-block">1 Mbps, 100ms latency, 5% packet loss</small>
-                        </div>
-                        <div class="network-condition">
-                            <button class="btn btn-sm btn-outline-warning mb-1 w-100" data-condition="average">Average Network</button>
-                            <small class="text-muted d-block">5 Mbps, 50ms latency, 1% packet loss</small>
-                        </div>
-                        <div class="network-condition">
-                            <button class="btn btn-sm btn-outline-success mb-1 w-100" data-condition="good">Good Network</button>
-                            <small class="text-muted d-block">10 Mbps, 20ms latency, 0% packet loss</small>
-                        </div>
-                    </div>
-                </div>
-                
-                <div class="card">
-                    <div class="card-header">Event Log</div>
-                    <div class="card-body p-0">
-                        <div id="logWindow" class="log-window"></div>
-                    </div>
-                </div>
+            <div class="stat-row">
+                <span class="stat-label">Current Bitrate:</span>
+                <span class="stat-value" id="bitrate">-</span>
+            </div>
+            <div class="stat-row">
+                <span class="stat-label">Current Resolution:</span>
+                <span class="stat-value" id="resolution">-</span>
+            </div>
+            <div class="stat-row">
+                <span class="stat-label">Buffer Length:</span>
+                <span class="stat-value" id="bufferLength">-</span>
+            </div>
+            <div class="stat-row">
+                <span class="stat-label">Dropped Frames:</span>
+                <span class="stat-value" id="droppedFrames">-</span>
+            </div>
+            <div class="stat-row">
+                <span class="stat-label">Network Activity:</span>
+                <span class="stat-value" id="networkActivity">-</span>
+            </div>
+            <div class="stat-row">
+                <span class="stat-label">CORS Status:</span>
+                <span class="stat-value" id="corsStatus">Checking...</span>
             </div>
         </div>
     </div>
-
+    
     <script>
-        document.addEventListener("DOMContentLoaded", function() {
-            var videoPlayer = document.getElementById('videoPlayer');
-            var videoSelect = document.getElementById('videoSelect');
-            var loadButton = document.getElementById('loadButton');
-            var logWindow = document.getElementById('logWindow');
-            var useBufferOccupancy = document.getElementById('useBufferOccupancy');
-            var bufferToKeep = document.getElementById('bufferToKeep');
-            var applyAbrSettings = document.getElementById('applyAbrSettings');
-            var player;
-            
-            // Bitrate chart setup
-            var bitrateCtx = document.getElementById('bitrateChart').getContext('2d');
-            var bitrateChart = new Chart(bitrateCtx, {
-                type: 'line',
-                data: {
-                    labels: [],
-                    datasets: [{
-                        label: 'Video Bitrate (kbps)',
-                        data: [],
-                        borderColor: 'rgb(54, 162, 235)',
-                        tension: 0.1,
-                        fill: false
-                    }]
-                },
-                options: {
-                    responsive: true,
-                    maintainAspectRatio: false,
-                    scales: {
-                        y: {
-                            beginAtZero: true
-                        }
-                    }
-                }
-            });
-            
-            // Buffer chart setup
-            var bufferCtx = document.getElementById('bufferChart').getContext('2d');
-            var bufferChart = new Chart(bufferCtx, {
-                type: 'line',
-                data: {
-                    labels: [],
-                    datasets: [{
-                        label: 'Buffer Level (seconds)',
-                        data: [],
-                        borderColor: 'rgb(75, 192, 192)',
-                        tension: 0.1,
-                        fill: false
-                    }]
-                },
-                options: {
-                    responsive: true,
-                    maintainAspectRatio: false,
-                    scales: {
-                        y: {
-                            beginAtZero: true
-                        }
-                    }
-                }
-            });
-            
-            // Function to update charts
-            function updateCharts(timestamp, bitrate, bufferLevel) {
-                // Convert timestamp to hh:mm:ss format
-                var timeStr = new Date(timestamp).toTimeString().substring(0, 8);
-                
-                // Only keep the last 30 data points
-                if (bitrateChart.data.labels.length > 30) {
-                    bitrateChart.data.labels.shift();
-                    bitrateChart.data.datasets[0].data.shift();
-                }
-                
-                if (bufferChart.data.labels.length > 30) {
-                    bufferChart.data.labels.shift();
-                    bufferChart.data.datasets[0].data.shift();
-                }
-                
-                // Add new data points
-                bitrateChart.data.labels.push(timeStr);
-                bitrateChart.data.datasets[0].data.push(bitrate);
-                bitrateChart.update();
-                
-                bufferChart.data.labels.push(timeStr);
-                bufferChart.data.datasets[0].data.push(bufferLevel);
-                bufferChart.update();
-            }
-            
-            // Function to update stats
-            function updateStats() {
-                if (!player) return;
-                
-                var dashMetrics = player.getDashMetrics();
-                if (!dashMetrics) return;
-                
-                try {
-                    // Get current timestamp
-                    var timestamp = Date.now();
-                    
-                    // Get buffer level
-                    var bufferLevel = dashMetrics.getCurrentBufferLevel("video");
-                    document.getElementById("bufferLevel").textContent = bufferLevel ? bufferLevel.toFixed(2) : "-";
-                    
-                    // Get video quality info
-                    var quality = player.getQualityFor("video");
-                    var videoTrackInfo = player.getBitrateInfoListFor("video");
-                    
-                    if (videoTrackInfo && videoTrackInfo[quality]) {
-                        // Update bitrate
-                        var bitrate = videoTrackInfo[quality].bitrate / 1000;
-                        document.getElementById("videoBitrate").textContent = Math.round(bitrate);
-                        
-                        // Update resolution
-                        var width = videoTrackInfo[quality].width || "-";
-                        var height = videoTrackInfo[quality].height || "-";
-                        if (width !== "-" && height !== "-") {
-                            document.getElementById("resolution").textContent = width + "x" + height;
-                        } else {
-                            document.getElementById("resolution").textContent = "-";
-                        }
-                        
-                        // Update framerate
-                        var frameRate = videoTrackInfo[quality].frameRate || "30";
-                        document.getElementById("framerate").textContent = frameRate;
-                        
-                        // Update charts
-                        if (bitrate && bufferLevel) {
-                            updateCharts(timestamp, bitrate, bufferLevel);
-                        }
-                    }
-                    
-                    // Get download speed
-                    var httpRequest = dashMetrics.getCurrentHttpRequest("video");
-                    if (httpRequest && httpRequest.trace && httpRequest.trace.length > 0) {
-                        var lastTrace = httpRequest.trace[httpRequest.trace.length - 1];
-                        if (lastTrace && lastTrace.b && lastTrace.d) {
-                            var downloadSpeedBps = (lastTrace.b * 8 * 1000) / lastTrace.d;
-                            var downloadSpeedMbps = downloadSpeedBps / 1000000;
-                            document.getElementById("downloadSpeed").textContent = downloadSpeedMbps.toFixed(2);
-                        }
-                    }
-                    
-                    // Get latency
-                    var latency = dashMetrics.getCurrentLatency("video");
-                    document.getElementById("latency").textContent = latency ? (latency * 1000).toFixed(0) : "-";
-                    
-                    // Get dropped frames if available
-                    if (videoPlayer.getVideoPlaybackQuality) {
-                        var quality = videoPlayer.getVideoPlaybackQuality();
-                        var droppedFrames = quality.droppedVideoFrames;
-                        document.getElementById("droppedFrames").textContent = droppedFrames;
-                    }
-                } catch (e) {
-                    console.error("Error updating stats:", e);
+    let player = null;
+    let statsInterval = null;
+    
+    // Sayfa yüklendiğinde oynatıcıyı başlat
+    window.onload = function() {
+        initializePlayer();
+        checkCORS();
+    };
+    
+    function initializePlayer() {
+        player = dashjs.MediaPlayer().create();
+        const video = document.getElementById('videoPlayer');
+        const mpd_url = '/video/bbb_30fps.mpd';
+        
+        player.initialize(video, mpd_url, true);
+        player.updateSettings({
+            'debug': { 
+                'logLevel': dashjs.Debug.LOG_LEVEL_INFO 
+            },
+            'streaming': {
+                'abr': {
+                    'autoSwitchBitrate': { 'video': true }
                 }
             }
-            
-            // Apply ABR settings
-            applyAbrSettings.addEventListener('click', function() {
-                if (!player) return;
-                
-                var useBuffer = useBufferOccupancy.checked;
-                var bufferSize = parseInt(bufferToKeep.value);
-                
-                player.updateSettings({
-                    'streaming': {
-                        'abr': {
-                            'useBufferOccupancyABR': useBuffer
-                        },
-                        'buffer': {
-                            'bufferToKeep': bufferSize,
-                            'bufferPruningInterval': Math.round(bufferSize / 2),
-                            'stableBufferTime': Math.round(bufferSize / 2)
-                        }
-                    }
-                });
-                
-                logMessage("ABR settings updated: Buffer Based: " + useBuffer + ", Buffer Size: " + bufferSize + "s");
-            });
-            
-            // Network condition simulation
-            document.querySelectorAll('[data-condition]').forEach(function(button) {
-                button.addEventListener('click', function() {
-                    var condition = this.getAttribute('data-condition');
-                    if (!player) return;
-                    
-                    switch (condition) {
-                        case 'poor':
-                            player.updateSettings({
-                                'streaming': {
-                                    'abr': {
-                                        'limitBitrateByPortal': true,
-                                        'maxBitrate': { 'video': 1000000 } // 1 Mbps
-                                    }
-                                }
-                            });
-                            logMessage("Poor network condition simulated (1 Mbps)");
-                            break;
-                        case 'average':
-                            player.updateSettings({
-                                'streaming': {
-                                    'abr': {
-                                        'limitBitrateByPortal': true,
-                                        'maxBitrate': { 'video': 5000000 } // 5 Mbps
-                                    }
-                                }
-                            });
-                            logMessage("Average network condition simulated (5 Mbps)");
-                            break;
-                        case 'good':
-                            player.updateSettings({
-                                'streaming': {
-                                    'abr': {
-                                        'limitBitrateByPortal': false
-                                    }
-                                }
-                            });
-                            logMessage("Good network condition simulated (unlimited)");
-                            break;
-                    }
-                });
-            });
-            
-            // Log messages to the log window
-            function logMessage(message) {
-                var time = new Date().toLocaleTimeString();
-                var logEntry = document.createElement('div');
-                logEntry.textContent = time + ': ' + message;
-                logWindow.appendChild(logEntry);
-                logWindow.scrollTop = logWindow.scrollHeight;
-            }
-            
-            // Load the selected video
-            function loadVideo() {
-                var videoUrl = videoSelect.value;
-                
-                // Reset the player if it already exists
-                if (player) {
-                    player.reset();
-                }
-                
-                // Create new player instance
-                player = dashjs.MediaPlayer().create();
-                
-                // Add event listeners
-                player.on(dashjs.MediaPlayer.events.QUALITY_CHANGE_RENDERED, function(e) {
-                    logMessage("Quality changed to index: " + e.newQuality);
-                });
-                
-                player.on(dashjs.MediaPlayer.events.BUFFER_LEVEL_STATE_CHANGED, function(e) {
-                    logMessage("Buffer state: " + e.state);
-                });
-                
-                player.on(dashjs.MediaPlayer.events.MANIFEST_LOADED, function() {
-                    logMessage("Manifest loaded");
-                    
-                    // Log available video qualities
-                    var videoQualities = player.getBitrateInfoListFor("video");
-                    if (videoQualities && videoQualities.length > 0) {
-                        logMessage("Available video qualities:");
-                        videoQualities.forEach(function(quality, index) {
-                            logMessage(`  ${index}: ${quality.width}x${quality.height} @ ${Math.round(quality.bitrate/1000)} kbps`);
-                        });
-                    }
-                });
-                
-                player.on(dashjs.MediaPlayer.events.ERROR, function(e) {
-                    logMessage("Error: " + e.error.message);
-                });
-                
-                // Initialize player
-                player.initialize(videoPlayer, videoUrl, true);
-                player.setAutoPlay(true);
-                
-                // Set up ABR strategy
-                player.updateSettings({
-                    'streaming': {
-                        'abr': {
-                            'useDefaultABRRules': true,
-                            'ABRStrategy': 'abrDynamic',
-                            'bandwidthSafetyFactor': 0.9,
-                            'useBufferOccupancyABR': useBufferOccupancy.checked
-                        },
-                        'buffer': {
-                            'bufferToKeep': parseInt(bufferToKeep.value),
-                            'bufferPruningInterval': Math.round(parseInt(bufferToKeep.value) / 2),
-                            'stableBufferTime': Math.round(parseInt(bufferToKeep.value) / 2)
-                        }
-                    }
-                });
-                
-                logMessage("Loading video: " + videoUrl);
-                
-                // Clear charts
-                bitrateChart.data.labels = [];
-                bitrateChart.data.datasets[0].data = [];
-                bitrateChart.update();
-                
-                bufferChart.data.labels = [];
-                bufferChart.data.datasets[0].data = [];
-                bufferChart.update();
-                
-                // Start stats update interval
-                setInterval(updateStats, 1000);
-            }
-            
-            // Event listener for the load button
-            loadButton.addEventListener('click', loadVideo);
-            
-            // Load the default video on page load
-            loadVideo();
         });
+        
+        // Event listeners
+        player.on(dashjs.MediaPlayer.events.STREAM_INITIALIZED, onStreamInitialized);
+        player.on(dashjs.MediaPlayer.events.ERROR, onPlayerError);
+        player.on(dashjs.MediaPlayer.events.QUALITY_CHANGE_RENDERED, updateQualityInfo);
+        player.on(dashjs.MediaPlayer.events.PLAYBACK_STARTED, startStatsUpdate);
+        
+        document.getElementById('status').textContent = 'Loading stream...';
+    }
+    
+    function onStreamInitialized() {
+        document.getElementById('status').textContent = 'Stream initialized';
+        
+        // Populate quality options
+        const qualities = player.getBitrateInfoListFor("video");
+        const select = document.getElementById('qualitySelect');
+        
+        // Clear existing options
+        while (select.options.length > 1) {
+            select.remove(1);
+        }
+        
+        // Add available qualities
+        qualities.forEach((q, idx) => {
+            const option = document.createElement('option');
+            option.value = idx;
+            option.text = `${q.width}x${q.height} (${Math.round(q.bitrate/1000)} kbps)`;
+            select.add(option);
+        });
+    }
+    
+    function onPlayerError(e) {
+        document.getElementById('status').textContent = `Error: ${e.error.message}`;
+    }
+    
+    function switchQuality() {
+        const value = document.getElementById('qualitySelect').value;
+        if (value === 'auto') {
+            player.updateSettings({
+                'streaming': {
+                    'abr': {
+                        'autoSwitchBitrate': { 'video': true }
+                    }
+                }
+            });
+            document.getElementById('status').textContent = 'Switched to automatic quality selection';
+        } else {
+            const idx = parseInt(value);
+            player.updateSettings({
+                'streaming': {
+                    'abr': {
+                        'autoSwitchBitrate': { 'video': false }
+                    }
+                }
+            });
+            player.setQualityFor("video", idx);
+            document.getElementById('status').textContent = 'Switched to manual quality selection';
+        }
+    }
+    
+    function updateQualityInfo() {
+        if (!player) return;
+        
+        const quality = player.getQualityFor("video");
+        const bitrates = player.getBitrateInfoListFor("video");
+        
+        if (bitrates && bitrates[quality]) {
+            const q = bitrates[quality];
+            document.getElementById('bitrate').textContent = `${Math.round(q.bitrate/1000)} kbps`;
+            document.getElementById('resolution').textContent = `${q.width}x${q.height}`;
+        }
+    }
+    
+    function startStatsUpdate() {
+        if (statsInterval) {
+            clearInterval(statsInterval);
+        }
+        
+        statsInterval = setInterval(updateStats, 1000);
+    }
+    
+    function updateStats() {
+        if (!player) return;
+        
+        // Update buffer length
+        const bufferLevel = player.getBufferLength("video");
+        document.getElementById('bufferLength').textContent = bufferLevel ? 
+            `${bufferLevel.toFixed(1)} seconds` : 'Unknown';
+        
+        // Update dropped frames
+        const metrics = player.getMetricsFor("video");
+        if (metrics) {
+            const dropped = dashjs.MetricsReporting.getDroppedFramesMetrics(metrics);
+            if (dropped) {
+                document.getElementById('droppedFrames').textContent = 
+                    `${dropped.droppedFrames} (${(dropped.droppedFrames/dropped.totalFrames*100).toFixed(1)}%)`;
+            }
+        }
+        
+        // Update network activity - very basic implementation
+        const httpRequests = player.getActiveStream()?.getRequests() || [];
+        const activeRequests = httpRequests.filter(r => r.status === 'open').length;
+        document.getElementById('networkActivity').textContent = 
+            activeRequests > 0 ? `Active requests: ${activeRequests}` : 'Idle';
+    }
+    
+    function checkCORS() {
+        fetch('/video/bbb_30fps.mpd')
+            .then(response => {
+                const corsHeader = response.headers.get('access-control-allow-origin');
+                if (corsHeader === '*') {
+                    document.getElementById('corsStatus').textContent = '✅ CORS Enabled';
+                } else {
+                    document.getElementById('corsStatus').textContent = 
+                        '❌ CORS Issue: ' + (corsHeader || 'Header missing');
+                }
+            })
+            .catch(e => {
+                document.getElementById('corsStatus').textContent = `❌ Error: ${e.message}`;
+            });
+    }
+    
+    function toggleStats() {
+        const panel = document.getElementById('statsPanel');
+        panel.style.display = panel.style.display === 'none' ? 'block' : 'none';
+    }
     </script>
-
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.2.3/dist/js/bootstrap.bundle.min.js"></script>
 </body>
 </html>

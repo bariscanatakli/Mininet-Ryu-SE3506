@@ -5,11 +5,11 @@ from ryu.ofproto import ofproto_v1_3
 from ryu.lib.packet import packet, ethernet, ipv4, ether_types
 
 
-class SmartLoadBalancerSwitch(app_manager.RyuApp):
+class RoundRobinLoadBalancer(app_manager.RyuApp):
     OFP_VERSIONS = [ofproto_v1_3.OFP_VERSION]
 
     def __init__(self, *args, **kwargs):
-        super(SmartLoadBalancerSwitch, self).__init__(*args, **kwargs)
+        super(RoundRobinLoadBalancer, self).__init__(*args, **kwargs)
         self.mac_to_port = {}
         self.server_pool = [
             {'ip': '10.0.0.101', 'mac': '00:00:00:00:00:01'},
@@ -21,7 +21,7 @@ class SmartLoadBalancerSwitch(app_manager.RyuApp):
         self.virtual_ip = '10.0.0.100'
         self.virtual_mac = 'AA:BB:CC:DD:EE:FF'
         self.rr_index = 0  # For round robin
-        self.logger.info("Smart LoadBalancer Switch started. VIP: %s", self.virtual_ip)
+        self.logger.info("Round-Robin Load Balancer Switch started. VIP: %s", self.virtual_ip)
 
     @set_ev_cls(ofp_event.EventOFPSwitchFeatures, CONFIG_DISPATCHER)
     def switch_features_handler(self, ev):
