@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 
+import glob
 from mininet.net import Mininet
 from mininet.node import RemoteController
 from mininet.cli import CLI
@@ -170,7 +171,7 @@ class VideoStreamingNetwork:
             
             # Configure load balancer
             info('*** Configuring load balancer\n')
-            self._configure_load_balancer()
+            self._configure_cors_load_balancer()
             
         except Exception as e:
             info(f'*** Error configuring network: {str(e)}\n')
@@ -182,95 +183,64 @@ class VideoStreamingNetwork:
    # ...existing code...
 
     def _configure_cors_load_balancer(self):
-        """Configure CORS-enabled load balancer"""
         try:
-            # Create dashboard files
             self._create_dashboard_files()
-            
             lb_static_root = '/tmp/lb_static_www'
             self.load_balancer.cmd(f'mkdir -p {lb_static_root}')
-            
-            # Copy dashboard files
+
             project_root_path = os.path.dirname(os.path.abspath(__file__))
-            dashboard_files = ["index.html", "simple_player.html", "enhanced_player.html", "network_stats.html", "dash.all.debug.js"]
-            
+            dashboard_files = glob.glob(os.path.join(project_root_path, "dashboard", "*"))
+
             for f_name in dashboard_files:
                 src_path = os.path.join(project_root_path, "dashboard", f_name)
                 if os.path.exists(src_path):
                     self.load_balancer.cmd(f'cp {src_path} {os.path.join(lb_static_root, f_name)}')
+                else:
+                    print(f"Dashboard dosyası bulunamadı: {src_path}")
+
 
             server_list_str = ", ".join([f'"http://10.0.0.10{i+1}:8000"' for i in range(self.server_count)])
 
-            # CORS-enabled load balancer script with HEAD support and proper Content-Type override
-            #?----
-            
-           
-            # load_balancer.py'nin dosya yolu (aynı dizinde varsayıyorum)
             load_balancer_script_path = './load_balancer.py'
-
-            # Debug log dosyasının yolu (isteğe bağlı, load_balancer.py içinde ayarlanacak)
             load_balancer_debug_log_path = "/tmp/loadbalancer_debug.log"
 
-            # Scriptin çalıştırılabilir olduğundan emin olalım (Linux/macOS için)
-            if os.path.exists(load_balancer_script_path):
-                # Eğer komut satırı ile 'python3' kullanarak çalıştırıyorsanız bu chmod gerekli olmayabilir
-                # Ancak doğrudan "./load_balancer.py" şeklinde çalıştırmak isterseniz gerekli olur.
-                os.chmod(load_balancer_script_path, 0o755) # Okuma, yazma, çalıştırma izni
-            else:
-                print(f"Hata: {load_balancer_script_path} bulunamadı! Lütfen dosyanın varlığını kontrol edin.")
+            if not os.path.exists(load_balancer_debug_log_path):
+                print(f"Uyarı: {load_balancer_debug_log_path} bulunamadı, oluşturuluyor...")
+                # Dosyayı boş olarak oluştur
+                try:
+                    with open(load_balancer_debug_log_path, "w") as f:
+                        f.write("")  # boş içerik
+                except IOError as e:
+                    print(f"Hata: {load_balancer_debug_log_path} oluşturulamadı: {e}")
+                    exit(1)
+
+            if not os.path.exists(load_balancer_script_path):
+                print(f"Hata: {load_balancer_script_path} bulunamadı!")
                 exit(1)
 
-            # Balancer'ı ayrı bir işlem olarak başlatma fonksiyonu
+            os.chmod(load_balancer_script_path, 0o755)
+
             def start_load_balancer():
-                print('*** Harici load balancer betiği başlatılıyor\n')
-                
-                # Python listesini JSON string'ine dönüştürün
-                # Eğer server_list_str zaten JSON string ise bu adımı atlayın.
-                # Örnek: server_list_json_argument = json.dumps(actual_server_list)
-                # Burada server_list_str zaten string olduğu için direkt kullanabiliriz.
-                server_list_json_argument = server_list_str 
-
+                print('*** Harici load balancer başlatılıyor\n')
                 try:
-                    # subprocess.Popen ile betiği arka planda başlat
-                    # stdout ve stderr'i /dev/null'a yönlendirmek, ana terminali temiz tutar.
-                    # Load balancer kendi debug dosyasına yazacaktır.
                     process = subprocess.Popen(
-                        ['python3', load_balancer_script_path, server_list_json_argument, lb_static_root, load_balancer_debug_log_path],
-                        stdout=subprocess.DEVNULL, # Standart çıktıyı /dev/null'a yönlendir
-                        stderr=subprocess.DEVNULL, # Hata çıktısını /dev/null'a yönlendir
-                        preexec_fn=os.setsid # İşlemi bağımsız bir oturumda başlat, Mininet kapanınca da çalışmaya devam etsin
+                        ['python3', load_balancer_script_path, f"[{server_list_str}]", lb_static_root, load_balancer_debug_log_path],
+                        stdout=subprocess.DEVNULL,
+                        stderr=subprocess.DEVNULL,
+                        preexec_fn=os.setsid
                     )
-                    print(f"Load balancer işlemi başlatıldı (PID: {process.pid}). Loglar için: {load_balancer_debug_log_path}\n")
-                    return process # İşlem objesini döndür, daha sonra sonlandırmak için kullanılabilir
-                except FileNotFoundError:
-                    print(f"Hata: 'python3' komutu bulunamadı veya {load_balancer_script_path} dosyası mevcut değil.")
-                    return None
+                    print(f"Load balancer PID: {process.pid}")
+                    return process
                 except Exception as e:
-                    print(f"Load balancer başlatılırken bir hata oluştu: {e}")
+                    print(f"Load balancer hatası: {e}")
                     return None
 
+            self.lb_process = start_load_balancer()
 
-            
-
-            #?----
-            # Write and start load balancer
-            self.load_balancer.cmd('cat > /tmp/cors_load_balancer.py << EOF\n%s\nEOF' % balancer_script)
-            self.load_balancer.cmd('chmod +x /tmp/cors_load_balancer.py')
-            self.load_balancer.cmd('pkill -f "python3 /tmp/cors_load_balancer.py" || true')
-            self.load_balancer.cmd('python3 /tmp/cors_load_balancer.py > /tmp/lb_stdout.log 2> /tmp/lb_stderr.log &')
-            time.sleep(3)
-            
-            pid_result = self.load_balancer.cmd('pgrep -f "python3 /tmp/cors_load_balancer.py"')
-            if pid_result.strip():
-                info(f'*** CORS Load balancer is running with PID: {pid_result.strip()}\n')
-            else:
-                info('*** Warning: CORS Load balancer may not be running properly\n')
-                
         except Exception as e:
             info(f'*** Error configuring CORS load balancer: {str(e)}\n')
             traceback.print_exc()
 
-# ...existing code...
 
     def _create_dashboard_files(self):
         """Create enhanced dashboard files with DASH player"""

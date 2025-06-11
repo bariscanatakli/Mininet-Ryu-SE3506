@@ -1059,4 +1059,4 @@ if __name__ == '__main__':
         if 'network' in locals():
             network.stop()
         # Run one final cleanup to ensure everything is removed
-        EnhancedStreamingNetwork.cleanup()
+        EnhancedStreamingNetwork.cleanup()        

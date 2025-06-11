@@ -76,7 +76,7 @@ sudo pkill -f "python3 /tmp/load_balancer.py" > /dev/null 2>&1
 
 # Start the Ryu controller
 echo -e "${YELLOW}Starting Ryu controller...${NC}"
-ryu-manager $RYU_PARAMS ./controller_scripts/weighted_round_robin.py > outputs/ryu_controller.log 2>&1 &
+ryu-manager $RYU_PARAMS ./streaming_controller.py > outputs/ryu_controller.log 2>&1 &
 controller_pid=$!
 
 # Wait for controller to initialize
@@ -103,7 +103,7 @@ echo -e "${YELLOW}Network will be configured with $SERVERS streaming servers and
 
 # Start the network topology - YNetwork kullan
 echo -e "${YELLOW}Starting Y-network topology...${NC}"
-sudo python3 ./ynetwork_topology.py $TOPOLOGY_PARAMS 2>&1 | tee outputs/network_output.log
+sudo python3 ./xnetwork_topology.py $TOPOLOGY_PARAMS 2>&1 | tee outputs/network_output.log
 exit_code=${PIPESTATUS[0]}
 
 if [ $exit_code -ne 0 ]; then

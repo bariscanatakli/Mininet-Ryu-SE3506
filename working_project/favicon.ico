@@ -1,0 +1,3 @@
+# Binary file - This is a simple 1x1 transparent pixel favicon to resolve 404 errors
+# Run this command in the shell to create the file:
+touch /home/mininet/flowMeMaybe/dash_network_project/Mininet-Ryu-SE3506/working_project/favicon.ico

@@ -14,8 +14,7 @@ import json
 
 # Bu değişkenler komut satırı argümanları olarak veya ortam değişkenleri olarak ayarlanacak
 # Varsayılan değerler, hata durumunda çalışabilmek için eklendi.
-SERVERS = [] # Bu, dışarıdan JSON olarak gelecek
-LB_STATIC_ROOT = "." # Bu da dışarıdan gelecek
+
 
 # DEBUG_FILE, programın çıktısını yazacağı dosya.
 # Genellikle /tmp/loadbalancer_debug.log olarak ayarlanır.
@@ -44,6 +43,8 @@ CONTENT_TYPES = {
 
 #? Options: "random", "round", "wrr", "shortest", "best"
 LB_MODE = "round"
+SERVERS = [] # Bu, dışarıdan JSON olarak gelecek
+LB_STATIC_ROOT = "." # Bu da dışarıdan gelecek
 current_server = 0
 #todo: conf JSON'dan gelecek ve graph_data
 weighted_server_list = []
@@ -83,7 +84,7 @@ class CORSLoadBalancer(http.server.BaseHTTPRequestHandler):
         return index
 
     #* returns: list[int]	
-    def shortestPathMinHop(graph, source_id, target_id):
+    def shortestPathMinHop(self, graph, source_id, target_id):
         adj = defaultdict(list)
         for edge in graph["edges"]:
             adj[edge["from"]].append(edge["to"])
@@ -104,7 +105,7 @@ class CORSLoadBalancer(http.server.BaseHTTPRequestHandler):
         return None  # ulaşamıyorsa
 
     #* returns: tuple(path: list[int], weight: int)
-    def bestWayMinWeight(graph, source_id, target_id):
+    def bestWayMinWeight(self, graph, source_id, target_id):
         adj = defaultdict(list)
         for edge in graph["edges"]:
             adj[edge["from"]].append((edge["to"], edge["weight"]))
