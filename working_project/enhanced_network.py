@@ -298,7 +298,8 @@ class EnhancedStreamingNetwork:
                     info(f'*** WARNING: Test file not found: {src_path}\n')
             
             # Copy and start load balancer script
-            self.load_balancer.cmd(f'cp {self.project_root}/enhanced_load_balancer.py /tmp/enhanced_load_balancer.py')
+            lb_script_path = os.path.join(self.project_root, 'working_project', 'enhanced_load_balancer.py')
+            self.load_balancer.cmd(f'cp {lb_script_path} /tmp/enhanced_load_balancer.py')
             
             # Kill any existing load balancer process
             self.load_balancer.cmd('pkill -f "python3 /tmp/enhanced_load_balancer.py" || true')
@@ -308,17 +309,35 @@ class EnhancedStreamingNetwork:
             for idx, server in enumerate(self.topology['servers']):
                 # Extract server IP without subnet mask
                 server_ip = server['ip'].split('/')[0]
+                # Assign weights: first 4 servers get higher weights
+                weight = 4 if idx == 0 else 3 if idx < 4 else 2 if idx < 7 else 1
                 servers_config.append({
                     'address': server_ip,
                     'port': 8000,
-                    'weight': 2 if idx < 4 else 1  # First 4 servers get weight 2, rest get weight 1
+                    'weight': weight
                 })
             
             # Write server configuration to JSON file
-            self.load_balancer.cmd(f'echo \'{json.dumps({"servers": servers_config})}\' > /tmp/lb_config.json')
+            config_data = {"servers": servers_config}
+            config_json = json.dumps(config_data, indent=2)
+            self.load_balancer.cmd(f'echo \'{config_json}\' > /tmp/lb_config.json')
+            
+            info(f'*** Load balancer configured with {len(servers_config)} servers\n')
+            for i, server in enumerate(servers_config):
+                info(f'***   Server {i+1}: {server["address"]}:{server["port"]} (weight: {server["weight"]})\n')
             
             # Start load balancer with config file
             self.load_balancer.cmd('python3 /tmp/enhanced_load_balancer.py -c /tmp/lb_config.json > /tmp/lb_stdout.log 2>&1 &')
+            
+            # Wait a moment for load balancer to start
+            time.sleep(2)
+            
+            # Check if load balancer started
+            pid = self.load_balancer.cmd('pgrep -f "python3 /tmp/enhanced_load_balancer.py"')
+            if pid.strip():
+                info(f'*** Load balancer started successfully (PID: {pid.strip()})\n')
+            else:
+                info(f'*** WARNING: Load balancer may not have started properly\n')
             
         except Exception as e:
             info(f'*** Error setting up load balancer: {str(e)}\n')

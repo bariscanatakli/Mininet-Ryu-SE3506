@@ -69,7 +69,13 @@ def test_weighted_round_robin(url='http://10.0.0.100:8000', num_requests=50):
                 
                 # Extract backend server from response headers
                 backend_server = response.headers.get('X-Backend-Server', 'unknown')
-                server_counts[backend_server] += 1
+                # Clean up the server string to just show IP:port
+                if backend_server and backend_server != 'unknown':
+                    if backend_server.startswith('http://'):
+                        backend_server = backend_server[7:]  # Remove 'http://'
+                    server_counts[backend_server] += 1
+                else:
+                    server_counts['unknown'] += 1
                 
                 print(f"Request {i+1:2d}: ✅ {response.status_code} ({response_time:.0f}ms) -> {backend_server}")
             else:
@@ -78,7 +84,7 @@ def test_weighted_round_robin(url='http://10.0.0.100:8000', num_requests=50):
         except requests.exceptions.RequestException as e:
             print(f"Request {i+1:2d}: ❌ Error: {str(e)}")
         
-        time.sleep(0.01)  # 10ms delay = ~100 RPS max
+        time.sleep(0.02)  # 20ms delay between requests
     
     session.close()
     
@@ -91,11 +97,19 @@ def test_weighted_round_robin(url='http://10.0.0.100:8000', num_requests=50):
         print(f"Median: {statistics.median(response_times):.0f}ms")
     
     if server_counts:
-        print("\\nServer distribution (should follow weights 3:2:2:2:1):")
+        print("\\nServer distribution (expected weights 4:3:3:3:2:2:2:1):")
         total_requests = sum(server_counts.values())
         for server, count in server_counts.most_common():
             percentage = (count / total_requests) * 100
             print(f"  {server}: {count} requests ({percentage:.1f}%)")
+        
+        # Check if distribution is reasonable (not all going to one server)
+        max_server_requests = max(server_counts.values()) if server_counts else 0
+        distribution_ok = max_server_requests < total_requests * 0.8  # No single server should get >80%
+        
+        if not distribution_ok:
+            print("\\n⚠️  WARNING: Poor load distribution detected!")
+            print("   Most requests going to single server - check load balancer algorithm")
     
     return successful_requests == num_requests
 
