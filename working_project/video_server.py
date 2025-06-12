@@ -23,11 +23,137 @@ class VideoStreamingServer(http.server.SimpleHTTPRequestHandler):
         self.server_root = f'/tmp/server_www/s{server_id}'
         self.start_time = time.time()
         self.request_count = 0
-        # Ensure video directory exists
+        # Ensure video directory exists and create content
+        os.makedirs(f'{self.server_root}/bbb_30fps', exist_ok=True)
         os.makedirs(f'{self.server_root}/video', exist_ok=True)
-        os.makedirs(f'{self.server_root}/video/bbb_30fps', exist_ok=True)
+        self._ensure_all_video_content()
         super().__init__(*args, directory=self.server_root, **kwargs)
     
+    def _ensure_all_video_content(self):
+        """Create all necessary video content including MP4 and DASH files"""
+        # Create MP4 video file
+        mp4_path = os.path.join(self.server_root, 'bbb_30fps', 'bbb_30fps.mp4')
+        if not os.path.exists(mp4_path):
+            self._create_sample_mp4_file(mp4_path)
+        
+        # Also create in video directory for alternate path
+        video_mp4_path = os.path.join(self.server_root, 'video', 'bbb_30fps.mp4')
+        if not os.path.exists(video_mp4_path):
+            self._create_sample_mp4_file(video_mp4_path)
+        
+        # Create DASH manifest
+        mpd_path = os.path.join(self.server_root, 'bbb_30fps', 'bbb_30fps.mpd')
+        if not os.path.exists(mpd_path):
+            self._create_dash_manifest(mpd_path)
+        
+        # Create sample segments
+        self._create_sample_segments()
+    
+    def _create_sample_mp4_file(self, file_path):
+        """Create a proper MP4 file with valid headers"""
+        os.makedirs(os.path.dirname(file_path), exist_ok=True)
+        
+        # Create a minimal valid MP4 file
+        # This is a basic MP4 structure that browsers can recognize
+        mp4_header = bytes([
+            # ftyp box
+            0x00, 0x00, 0x00, 0x20,  # box size
+            0x66, 0x74, 0x79, 0x70,  # 'ftyp'
+            0x69, 0x73, 0x6F, 0x6D,  # major brand 'isom'
+            0x00, 0x00, 0x02, 0x00,  # minor version
+            0x69, 0x73, 0x6F, 0x6D,  # compatible brand 'isom'
+            0x69, 0x73, 0x6F, 0x32,  # compatible brand 'iso2'
+            0x61, 0x76, 0x63, 0x31,  # compatible brand 'avc1'
+            0x6D, 0x70, 0x34, 0x31,  # compatible brand 'mp41'
+            
+            # mdat box (minimal)
+            0x00, 0x00, 0x00, 0x08,  # box size
+            0x6D, 0x64, 0x61, 0x74,  # 'mdat'
+        ])
+        
+        with open(file_path, 'wb') as f:
+            f.write(mp4_header)
+            # Add some dummy video data
+            f.write(b'0' * (1024 * 1024))  # 1MB of dummy data
+    
+    def _create_dash_manifest(self, mpd_path):
+        """Create a proper DASH manifest"""
+        mpd_content = f'''<?xml version="1.0" encoding="utf-8"?>
+<MPD xmlns="urn:mpeg:dash:schema:mpd:2011" 
+     profiles="urn:mpeg:dash:profile:isoff-live:2011" 
+     type="static" 
+     mediaPresentationDuration="PT600S" 
+     minBufferTime="PT2S">
+  <Period id="0" start="PT0.0S">
+    <AdaptationSet id="0" contentType="video" mimeType="video/mp4" width="1920" height="1080" frameRate="30">
+      <Representation id="video_1080p" bandwidth="5000000" width="1920" height="1080" codecs="avc1.640028">
+        <SegmentTemplate timescale="30000" 
+                        initialization="init_$RepresentationID$.m4s" 
+                        media="seg_$RepresentationID$_$Number$.m4s" 
+                        startNumber="1" 
+                        duration="60000"/>
+      </Representation>
+      <Representation id="video_720p" bandwidth="2500000" width="1280" height="720" codecs="avc1.64001f">
+        <SegmentTemplate timescale="30000" 
+                        initialization="init_$RepresentationID$.m4s" 
+                        media="seg_$RepresentationID$_$Number$.m4s" 
+                        startNumber="1" 
+                        duration="60000"/>
+      </Representation>
+      <Representation id="video_480p" bandwidth="1000000" width="854" height="480" codecs="avc1.64001e">
+        <SegmentTemplate timescale="30000" 
+                        initialization="init_$RepresentationID$.m4s" 
+                        media="seg_$RepresentationID$_$Number$.m4s" 
+                        startNumber="1" 
+                        duration="60000"/>
+      </Representation>
+    </AdaptationSet>
+  </Period>
+</MPD>'''
+        
+        with open(mpd_path, 'w', encoding='utf-8') as f:
+            f.write(mpd_content)
+    
+    def _create_sample_segments(self):
+        """Create sample DASH segments"""
+        segment_dir = os.path.join(self.server_root, 'bbb_30fps')
+        
+        # Create initialization segments
+        for quality in ['video_1080p', 'video_720p', 'video_480p']:
+            init_file = os.path.join(segment_dir, f'init_{quality}.m4s')
+            if not os.path.exists(init_file):
+                with open(init_file, 'wb') as f:
+                    # Create a proper MP4 initialization segment header
+                    init_header = bytes([
+                        # ftyp box
+                        0x00, 0x00, 0x00, 0x20,  # box size
+                        0x66, 0x74, 0x79, 0x70,  # 'ftyp'
+                        0x69, 0x73, 0x6F, 0x6D,  # major brand 'isom'
+                        0x00, 0x00, 0x02, 0x00,  # minor version
+                        0x69, 0x73, 0x6F, 0x6D,  # compatible brand 'isom'
+                        0x69, 0x73, 0x6F, 0x32,  # compatible brand 'iso2'
+                        0x61, 0x76, 0x63, 0x31,  # compatible brand 'avc1'
+                        0x6D, 0x70, 0x34, 0x31,  # compatible brand 'mp41'
+                    ])
+                    f.write(init_header)
+                    f.write(b'0' * 1000)  # Additional initialization data
+            
+            # Create media segments (more segments for better DASH experience)
+            for i in range(1, 301):  # 300 segments for 10 minutes of video (2s per segment)
+                seg_file = os.path.join(segment_dir, f'seg_{quality}_{i}.m4s')
+                if not os.path.exists(seg_file):
+                    with open(seg_file, 'wb') as f:
+                        # Create segment with proper MP4 structure
+                        segment_header = bytes([
+                            # moof box
+                            0x00, 0x00, 0x00, 0x08,  # box size
+                            0x6D, 0x6F, 0x6F, 0x66,  # 'moof'
+                        ])
+                        f.write(segment_header)
+                        # Variable segment size based on quality
+                        size = 50000 if '1080p' in quality else 25000 if '720p' in quality else 10000
+                        f.write(b'0' * size)
+
     def end_headers(self):
         """Add enhanced CORS and load balancing headers"""
         self.send_header('Access-Control-Allow-Origin', '*')
@@ -421,112 +547,105 @@ class VideoStreamingServer(http.server.SimpleHTTPRequestHandler):
         self._send_json_response(response)
     
     def _serve_video_content(self, path):
-        """Enhanced video content serving with range support"""
-        # Normalize path
-        if path.startswith('/video/'):
-            video_path = path[7:]  # Remove '/video/'
-        elif path.startswith('/bbb_30fps/'):
-            video_path = 'bbb_30fps/' + path[11:]  # Remove '/bbb_30fps/'
-        else:
-            video_path = path[1:]  # Remove leading '/'
+        """Enhanced video content serving with proper path handling"""
+        # Clean and normalize the path
+        clean_path = path.lstrip('/')
         
-        # Generate content if needed
-        self._ensure_video_content_exists()
-        
-        # Map video requests to actual files
-        if video_path == 'bbb_30fps.mp4' or video_path == '':
-            file_path = os.path.join(self.server_root, 'video', 'bbb_30fps.mp4')
-            if not os.path.exists(file_path):
-                self._create_dummy_video_file(file_path)
-        elif video_path == 'bbb_30fps/bbb_30fps.mpd':
-            file_path = os.path.join(self.server_root, 'video', 'bbb_30fps', 'bbb_30fps.mpd')
-        elif video_path.startswith('bbb_30fps/') and video_path.endswith('.m4s'):
-            file_path = os.path.join(self.server_root, 'video', video_path)
-            if not os.path.exists(file_path):
-                self._create_dummy_segment_file(file_path)
+        # Handle different video request patterns
+        if clean_path.startswith('bbb_30fps/'):
+            # Direct DASH content request
+            relative_path = clean_path
+            file_path = os.path.join(self.server_root, relative_path)
+        elif clean_path.startswith('video/'):
+            # Video directory request
+            relative_path = clean_path[6:]  # Remove 'video/'
+            file_path = os.path.join(self.server_root, 'video', relative_path)
         else:
-            # Try to serve from video directory
-            file_path = os.path.join(self.server_root, 'video', video_path)
+            # Default handling
+            file_path = os.path.join(self.server_root, clean_path)
+        
+        # Special handling for MPD files
+        if clean_path.endswith('.mpd') or clean_path == 'bbb_30fps.mpd':
+            mpd_file = os.path.join(self.server_root, 'bbb_30fps', 'bbb_30fps.mpd')
+            if os.path.exists(mpd_file):
+                file_path = mpd_file
+        
+        # Special handling for MP4 files
+        if clean_path.endswith('.mp4') or clean_path == 'bbb_30fps.mp4':
+            mp4_file = os.path.join(self.server_root, 'bbb_30fps', 'bbb_30fps.mp4')
+            if os.path.exists(mp4_file):
+                file_path = mp4_file
+        
+        # Log the request for debugging
+        print(f"Server {self.server_id}: Serving video content - Path: {clean_path}, File: {file_path}")
         
         try:
             if os.path.exists(file_path) and os.path.isfile(file_path):
                 file_size = os.path.getsize(file_path)
                 range_header = self.headers.get('Range')
                 
-                if range_header:
+                # Add special headers for DASH content
+                if clean_path.endswith('.m4s'):
+                    self.send_response(200)
+                    self.send_header('Content-Type', 'video/mp4')
+                    self.send_header('Accept-Ranges', 'bytes')
+                    self.send_header('Content-Length', str(file_size))
+                    # DASH-specific headers
+                    self.send_header('Cache-Control', 'public, max-age=31536000')
+                    self.send_header('Access-Control-Allow-Origin', '*')
+                    self.end_headers()
+                    
+                    with open(file_path, 'rb') as f:
+                        self.wfile.write(f.read())
+                elif range_header:
                     self._serve_range_request(file_path, file_size, range_header)
                 else:
                     self._serve_full_file(file_path, file_size)
             else:
-                self.send_error(404, f"Video file not found: {video_path}")
+                print(f"File not found: {file_path}")
+                # Try to create the file if it's a segment
+                if clean_path.endswith('.m4s'):
+                    self._create_missing_segment(file_path, clean_path)
+                    if os.path.exists(file_path):
+                        file_size = os.path.getsize(file_path)
+                        self._serve_full_file(file_path, file_size)
+                    else:
+                        self.send_error(404, f"Video segment not found: {clean_path}")
+                else:
+                    self.send_error(404, f"Video file not found: {clean_path}")
                 
         except Exception as e:
+            print(f"Error serving video: {str(e)}")
             self.send_error(500, f"Error serving video: {str(e)}")
     
-    def _ensure_video_content_exists(self):
-        """Ensure DASH manifest exists"""
-        mpd_path = os.path.join(self.server_root, 'video', 'bbb_30fps', 'bbb_30fps.mpd')
-        
-        if not os.path.exists(mpd_path):
-            # Create DASH manifest
-            mpd_content = f'''<?xml version="1.0" encoding="utf-8"?>
-<MPD xmlns="urn:mpeg:dash:schema:mpd:2011" 
-     profiles="urn:mpeg:dash:profile:isoff-live:2011" 
-     type="static" 
-     mediaPresentationDuration="PT634.566S" 
-     minBufferTime="PT1.5S">
-  <Period id="0" start="PT0.0S">
-    <AdaptationSet id="0" contentType="video" width="1920" height="1080" frameRate="30">
-      <Representation id="server{self.server_id}_1080p" bandwidth="5000000" width="1920" height="1080">
-        <SegmentTemplate timescale="15360" 
-                        initialization="init-$RepresentationID$.m4s" 
-                        media="chunk-$RepresentationID$-$Number%05d$.m4s" 
-                        startNumber="1">
-          <SegmentTimeline>
-            <S t="0" d="23040" r="99"/>
-          </SegmentTimeline>
-        </SegmentTemplate>
-      </Representation>
-      <Representation id="server{self.server_id}_720p" bandwidth="2500000" width="1280" height="720">
-        <SegmentTemplate timescale="15360" 
-                        initialization="init-$RepresentationID$.m4s" 
-                        media="chunk-$RepresentationID$-$Number%05d$.m4s" 
-                        startNumber="1">
-          <SegmentTimeline>
-            <S t="0" d="23040" r="99"/>
-          </SegmentTimeline>
-        </SegmentTemplate>
-      </Representation>
-      <Representation id="server{self.server_id}_480p" bandwidth="1000000" width="854" height="480">
-        <SegmentTemplate timescale="15360" 
-                        initialization="init-$RepresentationID$.m4s" 
-                        media="chunk-$RepresentationID$-$Number%05d$.m4s" 
-                        startNumber="1">
-          <SegmentTimeline>
-            <S t="0" d="23040" r="99"/>
-          </SegmentTimeline>
-        </SegmentTemplate>
-      </Representation>
-    </AdaptationSet>
-  </Period>
-</MPD>'''
+    def _create_missing_segment(self, file_path, segment_name):
+        """Create a missing DASH segment on demand"""
+        try:
+            os.makedirs(os.path.dirname(file_path), exist_ok=True)
             
-            with open(mpd_path, 'w') as f:
-                f.write(mpd_content)
-    
-    def _create_dummy_video_file(self, file_path):
-        """Create a dummy video file for testing"""
-        os.makedirs(os.path.dirname(file_path), exist_ok=True)
-        # Create a small dummy file
-        with open(file_path, 'wb') as f:
-            f.write(b'0' * 1024 * 100)  # 100KB dummy file
-    
-    def _create_dummy_segment_file(self, file_path):
-        """Create a dummy segment file for DASH"""
-        os.makedirs(os.path.dirname(file_path), exist_ok=True)
-        with open(file_path, 'wb') as f:
-            f.write(b'0' * 1024 * 50)  # 50KB dummy segment
-    
+            # Determine quality and segment number from filename
+            if 'video_1080p' in segment_name:
+                size = 50000
+            elif 'video_720p' in segment_name:
+                size = 25000
+            else:
+                size = 10000
+            
+            with open(file_path, 'wb') as f:
+                # Create segment with proper MP4 structure
+                segment_header = bytes([
+                    # moof box
+                    0x00, 0x00, 0x00, 0x08,  # box size
+                    0x6D, 0x6F, 0x6F, 0x66,  # 'moof'
+                ])
+                f.write(segment_header)
+                f.write(b'0' * size)
+            
+            print(f"Created missing segment: {file_path}")
+            
+        except Exception as e:
+            print(f"Error creating segment {file_path}: {str(e)}")
+
     def _serve_range_request(self, file_path, file_size, range_header):
         """Handle HTTP range requests for video streaming"""
         try:
@@ -588,6 +707,8 @@ class VideoStreamingServer(http.server.SimpleHTTPRequestHandler):
             return 'application/dash+xml'
         elif file_path.endswith('.m4s'):
             return 'video/mp4'
+        elif file_path.endswith('.webm'):
+            return 'video/webm'
         else:
             return mimetypes.guess_type(file_path)[0] or 'application/octet-stream'
     

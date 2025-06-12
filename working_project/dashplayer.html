@@ -155,25 +155,66 @@
             status.scrollTop = status.scrollHeight;
         }
         
+        async function testServers() {
+            logPlayer('🔍 Testing all backend servers...');
+            
+            try {
+                const response = await fetch('/api/test/servers');
+                if (response.ok) {
+                    const result = await response.json();
+                    logPlayer(`✅ Server test completed: ${result.online_servers}/${result.total_servers} servers online`);
+                    
+                    result.servers.forEach(server => {
+                        const serverName = server.server.split('//')[1];
+                        if (server.status === 'online') {
+                            logPlayer(`   ${serverName}: ✅ Online (ID: ${server.server_id}, Uptime: ${server.uptime.toFixed(1)}s)`);
+                        } else {
+                            logPlayer(`   ${serverName}: ❌ ${server.status.toUpperCase()} (${server.error || 'No error details'})`);
+                        }
+                    });
+                } else {
+                    logPlayer('❌ Failed to test servers: HTTP ' + response.status);
+                }
+            } catch (error) {
+                logPlayer('❌ Error testing servers: ' + error.message);
+            }
+        }
+
         async function loadDashVideo() {
             logPlayer('🎬 Loading DASH video stream...');
             
             try {
-                const response = await fetch('/bbb_30fps/bbb_30fps.mpd');
-                if (response.ok) {
-                    const video = document.getElementById('videoPlayer');
-                    video.src = '/bbb_30fps/bbb_30fps.mpd';
-                    logPlayer('✅ DASH stream loaded successfully');
-                    
-                    const backendServer = response.headers.get('X-Backend-Server');
+                // First test if the MPD file exists
+                const testResponse = await fetch('/bbb_30fps/bbb_30fps.mpd', { method: 'HEAD' });
+                
+                if (testResponse.ok) {
+                    logPlayer('✅ DASH manifest found');
+                    const backendServer = testResponse.headers.get('X-Backend-Server');
                     if (backendServer) {
-                        logPlayer('📍 Served by: ' + backendServer);
+                        logPlayer('📍 Manifest served by: ' + backendServer);
+                    }
+                    
+                    // Check if we have a DASH player library
+                    if (typeof dashjs !== 'undefined') {
+                        // Use dash.js if available
+                        const video = document.getElementById('videoPlayer');
+                        const player = dashjs.MediaPlayer().create();
+                        player.initialize(video, '/bbb_30fps/bbb_30fps.mpd', true);
+                        logPlayer('✅ DASH player initialized with dash.js');
+                    } else {
+                        // Fallback to trying MP4
+                        logPlayer('ℹ️ No DASH player library, trying MP4 fallback...');
+                        await loadMP4Video();
                     }
                 } else {
-                    logPlayer('❌ Failed to load DASH manifest: HTTP ' + response.status);
+                    logPlayer('❌ Failed to load DASH manifest: HTTP ' + testResponse.status);
+                    logPlayer('🔄 Trying MP4 fallback...');
+                    await loadMP4Video();
                 }
             } catch (error) {
                 logPlayer('❌ Error loading DASH video: ' + error.message);
+                logPlayer('🔄 Trying MP4 fallback...');
+                await loadMP4Video();
             }
         }
         
@@ -181,19 +222,52 @@
             logPlayer('📺 Loading MP4 video...');
             
             try {
-                const response = await fetch('/video/bbb_30fps.mp4', { method: 'HEAD' });
-                if (response.ok) {
-                    const video = document.getElementById('videoPlayer');
-                    video.src = '/video/bbb_30fps.mp4';
-                    logPlayer('✅ MP4 video loaded successfully');
-                    
-                    const backendServer = response.headers.get('X-Backend-Server');
-                    if (backendServer) {
-                        logPlayer('📍 Served by: ' + backendServer);
+                // Try multiple possible paths
+                const paths = [
+                    '/bbb_30fps/bbb_30fps.mp4',
+                    '/video/bbb_30fps.mp4'
+                ];
+                
+                let videoLoaded = false;
+                const video = document.getElementById('videoPlayer');
+                
+                for (const path of paths) {
+                    try {
+                        const response = await fetch(path, { method: 'HEAD' });
+                        if (response.ok) {
+                            video.src = path;
+                            logPlayer('✅ MP4 video loaded from: ' + path);
+                            
+                            const backendServer = response.headers.get('X-Backend-Server');
+                            if (backendServer) {
+                                logPlayer('📍 Served by: ' + backendServer);
+                            }
+                            
+                            // Test if video actually loads
+                            video.addEventListener('loadedmetadata', function() {
+                                logPlayer('✅ Video metadata loaded successfully');
+                                logPlayer(`   Duration: ${video.duration.toFixed(1)}s`);
+                                logPlayer(`   Video size: ${video.videoWidth}x${video.videoHeight}`);
+                            }, { once: true });
+                            
+                            video.addEventListener('error', function(e) {
+                                logPlayer('❌ Video playback error: ' + (e.message || 'Unknown error'));
+                            }, { once: true });
+                            
+                            videoLoaded = true;
+                            break;
+                        }
+                    } catch (pathError) {
+                        logPlayer('🔍 Trying next path...');
                     }
-                } else {
-                    logPlayer('❌ Failed to load MP4 video: HTTP ' + response.status);
                 }
+                
+                if (!videoLoaded) {
+                    logPlayer('❌ No MP4 video found at any path');
+                    logPlayer('🔧 Testing server connectivity...');
+                    await testServers();
+                }
+                
             } catch (error) {
                 logPlayer('❌ Error loading MP4 video: ' + error.message);
             }
@@ -313,11 +387,17 @@
             }
         }
         
-        // Initialize
+        // Initialize and test video on page load
         window.addEventListener('load', function() {
             logPlayer('🚀 Enhanced DASH Player ready');
             logLB('🚀 Load balancer testing ready');
             logQoS('🚀 QoS control ready');
+            
+            // Auto-test video availability
+            setTimeout(function() {
+                logPlayer('🔍 Testing video availability...');
+                loadMP4Video();
+            }, 1000);
         });
     </script>
 </body>

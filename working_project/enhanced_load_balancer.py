@@ -269,6 +269,12 @@ class LoadBalancerHandler(http.server.BaseHTTPRequestHandler):
             elif self.path == '/favicon.ico':
                 self._serve_static_file('favicon.ico')
                 return
+            elif self.path.startswith('/api/qos/'):
+                self._handle_qos_request()
+                return
+            elif self.path == '/api/test/servers':
+                self._handle_test_servers()
+                return
             
             # Get next server using weighted round-robin
             target_server = LoadBalancerHandler.wrr.get_next_server()
@@ -277,21 +283,25 @@ class LoadBalancerHandler(http.server.BaseHTTPRequestHandler):
                 self._send_error_response(503, 'No healthy servers available')
                 return
             
-            # Build target URL
+            # Build target URL - preserve the exact path
             target_url = f"{target_server}{self.path}"
-            if self.path.startswith('/?'):
-                target_url = f"{target_server}{self.path}"
             
             # Create and send request
             req = urllib.request.Request(target_url, method=method)
             
-            # Copy headers (excluding host)
+            # Copy headers (excluding problematic ones)
             for header, value in self.headers.items():
-                if header.lower() not in ['host', 'connection']:
+                if header.lower() not in ['host', 'connection', 'content-length']:
                     req.add_header(header, value)
             
+            # Handle POST data
+            content_length = self.headers.get('Content-Length')
+            if content_length and method in ['POST', 'PUT']:
+                data = self.rfile.read(int(content_length))
+                req.data = data
+            
             # Make request to backend server
-            with urllib.request.urlopen(req, timeout=5) as response:
+            with urllib.request.urlopen(req, timeout=10) as response:
                 # Send response status
                 self.send_response(response.getcode())
                 
@@ -316,8 +326,64 @@ class LoadBalancerHandler(http.server.BaseHTTPRequestHandler):
                 self._update_metrics(response_time)
                 
         except Exception as e:
-            LoadBalancerHandler.wrr.mark_server_failure(target_server if 'target_server' in locals() else None)
+            if 'target_server' in locals():
+                LoadBalancerHandler.wrr.mark_server_failure(target_server)
             self._send_error_response(502, f'Backend error: {str(e)}')
+    
+    def _handle_test_servers(self):
+        """Handle server testing requests from the dashboard"""
+        try:
+            # Test all servers and return their status
+            server_results = []
+            
+            for server_url in LoadBalancerHandler.wrr.server_weights.keys():
+                try:
+                    # Test server connectivity
+                    test_url = f"{server_url}/api/status"
+                    response = urllib.request.urlopen(test_url, timeout=3)
+                    
+                    if response.getcode() == 200:
+                        data = json.loads(response.read().decode('utf-8'))
+                        server_results.append({
+                            'server': server_url,
+                            'status': 'online',
+                            'server_id': data.get('server_id', 'unknown'),
+                            'uptime': data.get('uptime', 0),
+                            'requests_served': data.get('requests_served', 0)
+                        })
+                    else:
+                        server_results.append({
+                            'server': server_url,
+                            'status': 'error',
+                            'error': f'HTTP {response.getcode()}'
+                        })
+                        
+                except Exception as e:
+                    server_results.append({
+                        'server': server_url,
+                        'status': 'offline',
+                        'error': str(e)
+                    })
+            
+            result = {
+                'total_servers': len(server_results),
+                'online_servers': len([s for s in server_results if s['status'] == 'online']),
+                'servers': server_results,
+                'timestamp': time.time()
+            }
+            
+            response_data = json.dumps(result, indent=2).encode('utf-8')
+            self.send_response(200)
+            self.send_header('Content-Type', 'application/json')
+            self.send_header('Content-Length', str(len(response_data)))
+            self.send_header('Access-Control-Allow-Origin', '*')
+            self.end_headers()
+            self.wfile.write(response_data)
+            
+        except Exception as e:
+            self._send_error_response(500, f'Server test error: {str(e)}')
+
+    # ...existing code...
     
     def _update_metrics(self, response_time_ms):
         """Update performance metrics"""

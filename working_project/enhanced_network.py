@@ -257,7 +257,13 @@ class EnhancedStreamingNetwork:
         
         # Create directory structure
         server.cmd(f'mkdir -p {server_doc_root}/video')
-        server.cmd(f'ln -sf {self.project_root}/bbb_30fps/* {server_doc_root}/video/')
+        server.cmd(f'mkdir -p {server_doc_root}/bbb_30fps')
+        
+        # Create symbolic links to video content if it exists
+        video_source = f'{self.project_root}/bbb_30fps'
+        if os.path.exists(video_source):
+            server.cmd(f'ln -sf {video_source}/* {server_doc_root}/bbb_30fps/')
+            server.cmd(f'ln -sf {video_source}/* {server_doc_root}/video/')
 
         # Copy server script
         server.cmd(f'cp {self.project_root}/working_project/video_server.py /tmp/video_server_{server_num}.py')
@@ -268,11 +274,22 @@ class EnhancedStreamingNetwork:
         # Start new server
         server.cmd(f'python3 /tmp/video_server_{server_num}.py {server_num} > /tmp/server_{server_num}_stdout.log 2>&1 &')
         
-        # Check if server started
-        time.sleep(1)
+        # Wait a moment for server to initialize and create content
+        time.sleep(2)
+        
+        # Check if server started and content is available
         pid = server.cmd(f'pgrep -f "python3 /tmp/video_server_{server_num}.py"')
         if pid.strip():
             info(f'*** Server {server_name} ({server_ip}) started successfully (PID: {pid.strip()})\n')
+            
+            # Verify video content was created
+            mpd_check = server.cmd(f'ls -la {server_doc_root}/bbb_30fps/bbb_30fps.mpd 2>/dev/null || echo "NOT_FOUND"')
+            mp4_check = server.cmd(f'ls -la {server_doc_root}/bbb_30fps/bbb_30fps.mp4 2>/dev/null || echo "NOT_FOUND"')
+            
+            if 'NOT_FOUND' not in mpd_check:
+                info(f'*** Server {server_name}: DASH manifest created\n')
+            if 'NOT_FOUND' not in mp4_check:
+                info(f'*** Server {server_name}: MP4 video created\n')
         else:
             info(f'*** WARNING: Server {server_name} ({server_ip}) may not have started properly\n')
 
