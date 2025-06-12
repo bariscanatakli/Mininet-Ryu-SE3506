@@ -260,17 +260,17 @@ class EnhancedStreamingNetwork:
         server.cmd(f'ln -sf {self.project_root}/bbb_30fps/* {server_doc_root}/video/')
 
         # Copy server script
-        server.cmd(f'cp {self.project_root}/enhanced_server.py /tmp/enhanced_server_{server_num}.py')
+        server.cmd(f'cp {self.project_root}/working_project/video_server.py /tmp/video_server_{server_num}.py')
         
         # Kill any existing server processes
-        server.cmd(f'pkill -f "python3 /tmp/enhanced_server_{server_num}.py" || true')
+        server.cmd(f'pkill -f "python3 /tmp/video_server_{server_num}.py" || true')
         
         # Start new server
-        server.cmd(f'python3 /tmp/enhanced_server_{server_num}.py {server_num} > /tmp/server_{server_num}_stdout.log 2>&1 &')
+        server.cmd(f'python3 /tmp/video_server_{server_num}.py {server_num} > /tmp/server_{server_num}_stdout.log 2>&1 &')
         
         # Check if server started
         time.sleep(1)
-        pid = server.cmd(f'pgrep -f "python3 /tmp/enhanced_server_{server_num}.py"')
+        pid = server.cmd(f'pgrep -f "python3 /tmp/video_server_{server_num}.py"')
         if pid.strip():
             info(f'*** Server {server_name} ({server_ip}) started successfully (PID: {pid.strip()})\n')
         else:
@@ -368,7 +368,7 @@ class EnhancedStreamingNetwork:
                 self.load_balancer.cmd('pkill -f "python3 /tmp/enhanced_load_balancer.py" || true')
             
             for i, server in enumerate(self.servers):
-                server.cmd(f'pkill -f "python3 /tmp/enhanced_server_{i+1}.py" || true')
+                server.cmd(f'pkill -f "python3 /tmp/video_server_{i+1}.py" || true')
                 
             self.net.stop()
             info('*** Network stopped\n')

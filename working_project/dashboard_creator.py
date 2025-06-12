@@ -382,12 +382,33 @@ if __name__ == "__main__":
             min-width: 80px;
             font-weight: 600;
         }
+        .video-player-link {
+            display: block;
+            margin: 20px 0;
+            padding: 15px;
+            background: linear-gradient(135deg, #ff7675 0%, #d63031 100%);
+            color: white;
+            text-align: center;
+            text-decoration: none;
+            font-weight: bold;
+            border-radius: 8px;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 15px rgba(255, 118, 117, 0.4);
+        }
+        .video-player-link:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 6px 20px rgba(255, 118, 117, 0.6);
+        }
     </style>
 </head>
 <body>
     <div class="container">
         <h1>🚀 High-Performance Load Balancer</h1>
         <div class="subtitle">Weighted Round-Robin | 100+ RPS | Low Latency</div>
+        
+        <a href="/dashplayer.html" class="video-player-link">
+            🎬 Open DASH Video Player with Load Distribution
+        </a>
         
         <div class="metrics-grid">
             <div class="metric-card">

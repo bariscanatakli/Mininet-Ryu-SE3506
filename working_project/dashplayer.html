@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Enhanced DASH Player with QoS</title>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 0;
+            padding: 20px;
+            background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%);
+            color: white;
+            min-height: 100vh;
+        }
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 15px;
+            padding: 30px;
+            backdrop-filter: blur(10px);
+        }
+        h1 {
+            text-align: center;
+            margin-bottom: 30px;
+            font-size: 2.5em;
+        }
+        .player-section {
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 10px;
+            padding: 20px;
+            margin-bottom: 30px;
+        }
+        video {
+            width: 100%;
+            max-width: 800px;
+            height: auto;
+            border-radius: 8px;
+            display: block;
+            margin: 0 auto;
+        }
+        .controls {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 20px;
+            margin-top: 30px;
+        }
+        .control-group {
+            background: rgba(255, 255, 255, 0.1);
+            padding: 20px;
+            border-radius: 10px;
+        }
+        .control-group h3 {
+            margin-top: 0;
+            color: #ffd700;
+        }
+        button {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-weight: bold;
+            margin: 5px;
+            transition: all 0.3s ease;
+        }
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+        }
+        .status {
+            background: rgba(0, 0, 0, 0.5);
+            padding: 15px;
+            border-radius: 5px;
+            font-family: 'Courier New', monospace;
+            white-space: pre-wrap;
+            max-height: 200px;
+            overflow-y: auto;
+            margin-top: 10px;
+        }
+        .qos-section {
+            background: rgba(39, 174, 96, 0.2);
+            border: 2px solid #27ae60;
+            padding: 20px;
+            border-radius: 10px;
+            margin-top: 20px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🎬 Enhanced DASH Player with SDN QoS</h1>
+        
+        <div class="player-section">
+            <video id="videoPlayer" controls>
+                <source src="/bbb_30fps/bbb_30fps.mp4" type="video/mp4">
+                Your browser does not support video playback.
+            </video>
+        </div>
+        
+        <div class="controls">
+            <div class="control-group">
+                <h3>🎮 Player Controls</h3>
+                <button onclick="loadDashVideo()">📡 Load DASH Stream</button>
+                <button onclick="loadMP4Video()">📺 Load MP4 Video</button>
+                <button onclick="testServers()">🔍 Test All Servers</button>
+                <div class="status" id="playerStatus">Ready to load video content...</div>
+            </div>
+            
+            <div class="control-group">
+                <h3>⚖️ Load Balancer</h3>
+                <button onclick="testLoadBalancer()">🧪 Test Load Distribution</button>
+                <button onclick="getServerHealth()">❤️ Check Server Health</button>
+                <button onclick="getMetrics()">📊 Get Metrics</button>
+                <div class="status" id="lbStatus">Click test to check load balancer...</div>
+            </div>
+        </div>
+        
+        <div class="qos-section">
+            <h3>🌐 Quality of Service (QoS) Control</h3>
+            <p>Control bandwidth allocation through load balancer and SDN</p>
+            
+            <div class="control-group">
+                <h4>Global QoS Controls</h4>
+                <button onclick="applyGlobalQoS(10)">🚀 High (10Mbps)</button>
+                <button onclick="applyGlobalQoS(5)">⚡ Medium (5Mbps)</button>
+                <button onclick="applyGlobalQoS(2)">🐌 Low (2Mbps)</button>
+                <button onclick="getQoSStatus()">📊 Get QoS Status</button>
+                <div class="status" id="qosStatus">QoS system ready...</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        function logPlayer(message) {
+            const status = document.getElementById('playerStatus');
+            const timestamp = new Date().toLocaleTimeString();
+            status.textContent += '[' + timestamp + '] ' + message + '\n';
+            status.scrollTop = status.scrollHeight;
+        }
+        
+        function logLB(message) {
+            const status = document.getElementById('lbStatus');
+            const timestamp = new Date().toLocaleTimeString();
+            status.textContent += '[' + timestamp + '] ' + message + '\n';
+            status.scrollTop = status.scrollHeight;
+        }
+        
+        function logQoS(message) {
+            const status = document.getElementById('qosStatus');
+            const timestamp = new Date().toLocaleTimeString();
+            status.textContent += '[' + timestamp + '] ' + message + '\n';
+            status.scrollTop = status.scrollHeight;
+        }
+        
+        async function loadDashVideo() {
+            logPlayer('🎬 Loading DASH video stream...');
+            
+            try {
+                const response = await fetch('/bbb_30fps/bbb_30fps.mpd');
+                if (response.ok) {
+                    const video = document.getElementById('videoPlayer');
+                    video.src = '/bbb_30fps/bbb_30fps.mpd';
+                    logPlayer('✅ DASH stream loaded successfully');
+                    
+                    const backendServer = response.headers.get('X-Backend-Server');
+                    if (backendServer) {
+                        logPlayer('📍 Served by: ' + backendServer);
+                    }
+                } else {
+                    logPlayer('❌ Failed to load DASH manifest: HTTP ' + response.status);
+                }
+            } catch (error) {
+                logPlayer('❌ Error loading DASH video: ' + error.message);
+            }
+        }
+        
+        async function loadMP4Video() {
+            logPlayer('📺 Loading MP4 video...');
+            
+            try {
+                const response = await fetch('/video/bbb_30fps.mp4', { method: 'HEAD' });
+                if (response.ok) {
+                    const video = document.getElementById('videoPlayer');
+                    video.src = '/video/bbb_30fps.mp4';
+                    logPlayer('✅ MP4 video loaded successfully');
+                    
+                    const backendServer = response.headers.get('X-Backend-Server');
+                    if (backendServer) {
+                        logPlayer('📍 Served by: ' + backendServer);
+                    }
+                } else {
+                    logPlayer('❌ Failed to load MP4 video: HTTP ' + response.status);
+                }
+            } catch (error) {
+                logPlayer('❌ Error loading MP4 video: ' + error.message);
+            }
+        }
+        
+        async function testLoadBalancer() {
+            logLB('🧪 Testing load balancer distribution...');
+            
+            let serverCounts = {};
+            const numRequests = 5;
+            
+            for (let i = 1; i <= numRequests; i++) {
+                try {
+                    const response = await fetch('/?test=' + i + '&_=' + Date.now());
+                    const backendServer = response.headers.get('X-Backend-Server');
+                    
+                    if (backendServer) {
+                        serverCounts[backendServer] = (serverCounts[backendServer] || 0) + 1;
+                        logLB(`Request ${i}: ✅ HTTP ${response.status} -> ${backendServer}`);
+                    } else {
+                        logLB(`Request ${i}: ❌ No backend server header`);
+                    }
+                } catch (error) {
+                    logLB(`Request ${i}: ❌ ${error.message}`);
+                }
+            }
+            
+            logLB('📊 Load distribution:');
+            Object.entries(serverCounts).forEach(([server, count]) => {
+                const percentage = ((count / numRequests) * 100).toFixed(1);
+                logLB(`  ${server}: ${count} requests (${percentage}%)`);
+            });
+        }
+        
+        async function getServerHealth() {
+            logLB('❤️ Checking server health...');
+            
+            try {
+                const response = await fetch('/health');
+                if (response.ok) {
+                    const health = await response.json();
+                    logLB('✅ Load balancer health check passed');
+                    logLB(`   Status: ${health.status}`);
+                    logLB(`   Healthy servers: ${health.healthy_servers}/${health.total_servers}`);
+                } else {
+                    logLB('❌ Health check failed: HTTP ' + response.status);
+                }
+            } catch (error) {
+                logLB('❌ Health check error: ' + error.message);
+            }
+        }
+        
+        async function getMetrics() {
+            logLB('📊 Getting load balancer metrics...');
+            
+            try {
+                const response = await fetch('/metrics');
+                if (response.ok) {
+                    const metrics = await response.json();
+                    logLB('✅ Metrics retrieved');
+                    logLB(`   RPS: ${(metrics.requests_per_second || 0).toFixed(1)}`);
+                    logLB(`   Total Requests: ${metrics.total_requests || 0}`);
+                    logLB(`   Active Servers: ${metrics.active_servers || 0}`);
+                    logLB(`   QoS Enabled: ${metrics.qos_enabled ? 'Yes' : 'No'}`);
+                } else {
+                    logLB('❌ Metrics failed: HTTP ' + response.status);
+                }
+            } catch (error) {
+                logLB('❌ Metrics error: ' + error.message);
+            }
+        }
+        
+        async function applyGlobalQoS(bandwidth) {
+            logQoS(`🌐 Applying global QoS: ${bandwidth}Mbps to all servers`);
+            
+            try {
+                const response = await fetch(`/api/qos/bandwidth?bw=${bandwidth}`);
+                
+                if (response.ok) {
+                    const result = await response.json();
+                    logQoS(`✅ Global QoS applied: ${result.method}`);
+                    if (result.successful_servers) {
+                        logQoS(`   Applied to: ${result.successful_servers}/${result.total_servers} servers`);
+                    }
+                } else {
+                    logQoS(`❌ Global QoS failed: HTTP ${response.status}`);
+                }
+            } catch (error) {
+                logQoS(`❌ Global QoS error: ${error.message}`);
+            }
+        }
+        
+        async function getQoSStatus() {
+            logQoS('📊 Getting QoS status...');
+            
+            try {
+                const response = await fetch('/metrics');
+                if (response.ok) {
+                    const metrics = await response.json();
+                    
+                    if (metrics.qos_stats) {
+                        if (metrics.qos_stats.error) {
+                            logQoS(`⚠️ QoS Error: ${metrics.qos_stats.error}`);
+                        } else {
+                            logQoS(`✅ QoS Status Retrieved`);
+                            logQoS(`   Active Policies: ${metrics.qos_stats.active_policies || 0}`);
+                            logQoS(`   Connected Switches: ${metrics.qos_stats.connected_switches || 0}`);
+                        }
+                    } else {
+                        logQoS('ℹ️ No QoS statistics available');
+                    }
+                } else {
+                    logQoS('❌ Failed to get QoS status');
+                }
+            } catch (error) {
+                logQoS(`❌ QoS status error: ${error.message}`);
+            }
+        }
+        
+        // Initialize
+        window.addEventListener('load', function() {
+            logPlayer('🚀 Enhanced DASH Player ready');
+            logLB('🚀 Load balancer testing ready');
+            logQoS('🚀 QoS control ready');
+        });
+    </script>
+</body>
+</html>

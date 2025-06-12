@@ -8,6 +8,7 @@ __pycache__/
 *.so
 
 /bbb_30fps
+working_project/bbb_30fps
 
 # Distribution / packaging
 dist/
