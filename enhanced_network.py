@@ -7,17 +7,22 @@ from mininet.log import setLogLevel, info
 from mininet.link import TCLink
 from mininet.nodelib import NAT
 from mininet.util import dumpNodeConnections
+from dashboard_creator import DashboardCreator
+from matplotlib import pyplot as plt
+from matplotlib.lines import Line2D 
+import networkx as nx
 import time
 import os
 import sys
 import traceback
 import argparse
 import subprocess
+import json
 
 class EnhancedStreamingNetwork:
-    """Geliştirilmiş video streaming ağ topolojisi"""
+    """Dynamic network topology builder based on JSON configuration"""
 
-    def __init__(self, controller_ip='127.0.0.1', controller_port=6653, nat_enabled=True, server_count=5):
+    def __init__(self, topology_file='network_topology.json', controller_ip='127.0.0.1', controller_port=6653, nat_enabled=True):
         self.controller_ip = controller_ip
         self.controller_port = controller_port
         self.nat_enabled = nat_enabled
@@ -25,11 +30,40 @@ class EnhancedStreamingNetwork:
         self.servers = []
         self.load_balancer = None
         self.nat = None
-        self.server_count = min(5, max(1, server_count))  # En az 1, en fazla 5 sunucu
         self.project_root = '/home/mininet/flowMeMaybe/dash_network_project/Mininet-Ryu-SE3506'
+        
+        # Load topology from JSON file
+        self.topology_file = os.path.join(self.project_root+'/topologies', topology_file)
+        self.topology = self._load_topology(self.topology_file)
+        
+        # Initialize dashboard creator
+        self.dashboard_creator = DashboardCreator(self.project_root)
 
         # Check if controller port is open before proceeding
         self._check_controller_connection(controller_ip, controller_port)
+
+        # Draw topology
+        print("OE")
+        self.visualTopology(self.topology_file)
+        print("OE2")
+
+    def _load_topology(self, topology_file):
+        """Load topology configuration from JSON file"""
+        try:
+            info(f'*** Loading topology from {topology_file}\n')
+            with open(topology_file, 'r') as f:
+                topology = json.load(f)
+            
+            # Override controller settings if provided in arguments
+            if self.controller_ip != '127.0.0.1' or self.controller_port != 6653:
+                topology['controller']['ip'] = self.controller_ip
+                topology['controller']['port'] = self.controller_port
+                
+            info(f'*** Topology loaded: {len(topology["switches"])} switches, {len(topology["servers"])} servers\n')
+            return topology
+        except Exception as e:
+            info(f'*** Error loading topology: {str(e)}\n')
+            sys.exit(1)
     
     def _check_controller_connection(self, ip, port):
         """Check if we can connect to the controller"""
@@ -59,7 +93,7 @@ class EnhancedStreamingNetwork:
         info('*** Cleaning up old veth interfaces\n')
         try:
             # Get list of interfaces that start with 's' or 'h' (switch/host interfaces from Mininet)
-            cmd = "ip link show | grep -o '[s,h][0-9]-eth[0-9]\\+' | cut -d' ' -f2"
+            cmd = "ip link show | grep -o '[s,h][0-9]-eth[0-9]\\+\\|core[0-9]-eth[0-9]\\+\\|agg[0-9]-eth[0-9]\\+\\|acc[0-9]-eth[0-9]\\+' | cut -d' ' -f2"
             interfaces = subprocess.check_output(cmd, shell=True, stderr=subprocess.STDOUT)
             interfaces = interfaces.decode('utf-8').strip().split('\n')
             
@@ -81,9 +115,9 @@ class EnhancedStreamingNetwork:
         time.sleep(1)
     
     def build(self):
-        """Ağ topolojisini oluştur"""
+        """Build network topology based on JSON configuration"""
         try:
-            info('*** Building enhanced Y-network topology\n')
+            info('*** Building network topology from JSON configuration\n')
             
             # First verify OVS is running
             if os.system('sudo ovs-vsctl show > /dev/null 2>&1') != 0:
@@ -97,72 +131,76 @@ class EnhancedStreamingNetwork:
             # Create the network with the configured controller
             self.net = Mininet(controller=RemoteController, link=TCLink, waitConnected=True)
             
-            # Add controller with a timeout
-            info('*** Adding controller\n')
-            c0 = self.net.addController('c0', ip=self.controller_ip, port=self.controller_port)
+            # Add controller
+            controller_config = self.topology['controller']
+            info(f'*** Adding controller: {controller_config["name"]} at {controller_config["ip"]}:{controller_config["port"]}\n')
+            self.net.addController(controller_config["name"], ip=controller_config["ip"], port=controller_config["port"])
             
-            # Ana switch yapısını oluştur
-            s1 = self.net.addSwitch('s1')  # Core switch
-            s2 = self.net.addSwitch('s2')  # Load balancer switch
-            s3 = self.net.addSwitch('s3')  # Client distribution switch
-            s4 = self.net.addSwitch('s4')  # Server distribution switch
-
-            # Client ve server edge switchleri
-            client_switches = []
-            for i in range(3):  # 3 client switch
-                client_switches.append(self.net.addSwitch(f's{5+i}'))
+            # Add switches
+            switches = {}
+            info('*** Adding switches\n')
+            for switch_name in self.topology['switches']:
+                info(f'    Adding switch {switch_name}\n')
+                switches[switch_name] = self.net.addSwitch(switch_name)
             
-            server_switches = []
-            for i in range(self.server_count):  # Server sayısı kadar switch
-                server_switches.append(self.net.addSwitch(f's{8+i}'))
-
-            # Ana bağlantıları kur - with retries for error handling
-            self._add_link_with_retry(s1, s2, "Core - Load balancer")  
-            self._add_link_with_retry(s1, s3, "Core - Client distribution")
-            self._add_link_with_retry(s1, s4, "Core - Server distribution")
+            # Add servers
+            info('*** Adding servers\n')
+            servers = {}
+            for server in self.topology['servers']:
+                info(f'    Adding server {server["name"]} with IP {server["ip"]}\n')
+                servers[server["name"]] = self.net.addHost(
+                    server["name"], 
+                    ip=server["ip"],
+                    mac=server["mac"]
+                )
+                self.servers.append(servers[server["name"]])
             
-            # Client dağıtım bağlantıları
-            for i, switch in enumerate(client_switches):
-                self._add_link_with_retry(s3, switch, f"Client distribution - Client switch {i+1}")
+            # Add load balancer
+            lb_config = self.topology['load_balancer']
+            info(f'*** Adding load balancer {lb_config["name"]} with IP {lb_config["ip"]}\n')
+            self.load_balancer = self.net.addHost(lb_config["name"], ip=lb_config["ip"])
             
-            # Server dağıtım bağlantıları
-            for i, switch in enumerate(server_switches):
-                self._add_link_with_retry(s4, switch, f"Server distribution - Server switch {i+1}")
-
-            # Load balancer
-            info('*** Adding load balancer\n')
-            self.load_balancer = self.net.addHost('lb', ip='10.0.0.100/24')
-            self._add_link_with_retry(self.load_balancer, s2, "Load balancer - Switch")
-
-            # Sunucular
-            info(f'*** Adding {self.server_count} streaming servers\n')
-            self.servers = []
-            for i in range(self.server_count):
-                server = self.net.addHost(f'server{i+1}', 
-                                          ip=f'10.0.0.10{i+1}/24',
-                                          mac=f'00:00:00:00:00:0{i+1}')
-                self.servers.append(server)
-                self._add_link_with_retry(server, server_switches[i], f"Server {i+1} - Switch")
-
-            # İstemciler
-            info('*** Adding clients\n')
-            clients = []
-            for i in range(5):  # 5 client
-                client = self.net.addHost(f'h{i+1}', ip=f'10.0.0.{i+1}/24')
-                clients.append(client)
+            # Add NAT if enabled
+            if self.nat_enabled and 'nat' in self.topology:
+                nat_config = self.topology['nat']
+                info(f'*** Adding NAT {nat_config["name"]} with IP {nat_config["ip"]}\n')
+                self.nat = self.net.addNAT(nat_config["name"], ip=nat_config["ip"])
             
-            # Clientleri switchlere dağıt
-            for i, client in enumerate(clients):
-                switch_index = i % len(client_switches)
-                self._add_link_with_retry(client, client_switches[switch_index], f"Client {i+1} - Switch")
-
-            # NAT (İnternet erişimi için)
-            if self.nat_enabled:
-                info('*** Adding NAT\n')
-                self.nat = self.net.addNAT('nat', ip='10.0.0.254/24')
-                self._add_link_with_retry(self.nat, s1, "NAT - Core switch")
+            # Add links from JSON configuration
+            info('*** Adding links\n')
+            for link in self.topology['links']:
+                src, dst = link
+                src_node = None
+                dst_node = None
+                
+                # Determine source node
+                if src in switches:
+                    src_node = switches[src]
+                elif src in servers:
+                    src_node = servers[src]
+                elif src == lb_config["name"]:
+                    src_node = self.load_balancer
+                elif self.nat_enabled and src == self.topology['nat']["name"]:
+                    src_node = self.nat
+                
+                # Determine destination node
+                if dst in switches:
+                    dst_node = switches[dst]
+                elif dst in servers:
+                    dst_node = servers[dst]
+                elif dst == lb_config["name"]:
+                    dst_node = self.load_balancer
+                elif self.nat_enabled and dst == self.topology['nat']["name"]:
+                    dst_node = self.nat
+                
+                # Add link if both nodes exist
+                if src_node and dst_node:
+                    info(f'    Adding link: {src} <-> {dst}\n')
+                    self._add_link_with_retry(src_node, dst_node, f"{src} <-> {dst}")
+                else:
+                    info(f'*** Warning: Cannot add link between {src} and {dst}, one or both nodes not found\n')
             
-            info('*** Network topology built successfully\n')
+            info('*** Network topology built successfully from JSON configuration\n')
                 
         except Exception as e:
             info(f'*** Error building network: {str(e)}\n')
@@ -184,15 +222,19 @@ class EnhancedStreamingNetwork:
                 time.sleep(1)  # Short delay before retry
     
     def configure(self):
-        """Ağdaki bileşenleri yapılandır"""
+        """Configure network components from JSON configuration"""
         try:
-            # Default route ayarları
-            info('*** Setting default routes\n')
-            for host in self.net.hosts:
-                if host.name != 'nat':
-                    host.cmd('route add default gw 10.0.0.254')
+            # Default route settings for servers
+            info('*** Setting default routes for servers\n')
+            nat_ip = self.topology.get('nat', {}).get('ip', '10.0.0.254/24').split('/')[0]
             
-            # NAT yapılandırması
+            for server in self.servers:
+                server.cmd(f'route add default gw {nat_ip}')
+            
+            if self.load_balancer:
+                self.load_balancer.cmd(f'route add default gw {nat_ip}')
+            
+            # NAT configuration
             if self.nat_enabled and self.nat:
                 info('*** Configuring NAT\n')
                 self.nat.cmd('echo 1 > /proc/sys/net/ipv4/ip_forward')
@@ -200,12 +242,12 @@ class EnhancedStreamingNetwork:
                 self.nat.cmd('iptables -t nat -A PREROUTING -p tcp --dport 8000 -j DNAT --to-destination 10.0.0.100:8000')
                 self.nat.cmd('iptables -t nat -A POSTROUTING -s 10.0.0.0/8 -j MASQUERADE')
             
-            # Sunucuları başlat
+            # Start servers
             info('*** Starting streaming servers\n')
             for i, server in enumerate(self.servers):
                 self._setup_server(server, i + 1)
             
-            # Load balancer'ı başlat
+            # Start load balancer
             info('*** Starting enhanced load balancer\n')
             self._setup_load_balancer()
             
@@ -216,790 +258,152 @@ class EnhancedStreamingNetwork:
             traceback.print_exc()
 
     def _setup_server(self, server, server_num):
-        """Backend sunucuları konfigüre et ve başlat"""
-        server_ip = f'10.0.0.10{server_num}'
+        """Backend server configuration and startup"""
+        server_name = server.name
+        server_ip = server.IP()
         server_doc_root = f'/tmp/server_www/s{server_num}'
         
-        # Dizin yapısını oluştur
+        # Create directory structure
         server.cmd(f'mkdir -p {server_doc_root}/video')
-        server.cmd(f'ln -sf {self.project_root}/bbb_30fps/* {server_doc_root}/video/')
+        server.cmd(f'mkdir -p {server_doc_root}/bbb_30fps')
+        
+        # Create symbolic links to video content if it exists
+        video_source = f'{self.project_root}/bbb_30fps'
+        if os.path.exists(video_source):
+            server.cmd(f'ln -sf {video_source}/* {server_doc_root}/bbb_30fps/')
+            server.cmd(f'ln -sf {video_source}/* {server_doc_root}/video/')
 
-        # Sunucu script'ini kopyala
-        server.cmd(f'cp {self.project_root}/enhanced_server.py /tmp/enhanced_server_{server_num}.py')
+        # Copy server script
+        server.cmd(f'cp {self.project_root}/video_server.py /tmp/video_server_{server_num}.py')
         
-        # Varsa eski sunucu süreçlerini sonlandır
-        server.cmd(f'pkill -f "python3 /tmp/enhanced_server_{server_num}.py" || true')
+        # Kill any existing server processes
+        server.cmd(f'pkill -f "python3 /tmp/video_server_{server_num}.py" || true')
         
-        # Yeni sunucuyu başlat
-        server.cmd(f'python3 /tmp/enhanced_server_{server_num}.py {server_num} > /tmp/server_{server_num}_stdout.log 2>&1 &')
+        # Start new server
+        server.cmd(f'python3 /tmp/video_server_{server_num}.py {server_num} > /tmp/server_{server_num}_stdout.log 2>&1 &')
         
-        # Sunucunun başladığını kontrol et
-        time.sleep(1)
-        pid = server.cmd(f'pgrep -f "python3 /tmp/enhanced_server_{server_num}.py"')
+        # Wait a moment for server to initialize and create content
+        time.sleep(2)
+        
+        # Check if server started and content is available
+        pid = server.cmd(f'pgrep -f "python3 /tmp/video_server_{server_num}.py"')
         if pid.strip():
-            info(f'*** Server {server_num} started successfully (PID: {pid.strip()})\n')
+            info(f'*** Server {server_name} ({server_ip}) started successfully (PID: {pid.strip()})\n')
+            
+            # Verify video content was created
+            mpd_check = server.cmd(f'ls -la {server_doc_root}/bbb_30fps/bbb_30fps.mpd 2>/dev/null || echo "NOT_FOUND"')
+            mp4_check = server.cmd(f'ls -la {server_doc_root}/bbb_30fps/bbb_30fps.mp4 2>/dev/null || echo "NOT_FOUND"')
+            
+            if 'NOT_FOUND' not in mpd_check:
+                info(f'*** Server {server_name}: DASH manifest created\n')
+            if 'NOT_FOUND' not in mp4_check:
+                info(f'*** Server {server_name}: MP4 video created\n')
         else:
-            info(f'*** WARNING: Server {server_num} may not have started properly\n')
+            info(f'*** WARNING: Server {server_name} ({server_ip}) may not have started properly\n')
 
     def _setup_load_balancer(self):
-        """Load balancer'ı yapılandır ve başlat"""
+        """Load balancer configuration and startup"""
         try:
-            # Dashboard dosyaları için dizin oluştur
-            self._create_dashboard_files()
+            # Create test files using the module
+            test_dir = self.dashboard_creator.create_all_dashboard_files()
+            info(f'*** Test files created at: {test_dir}\n')
             
-            # Dashboard dosyalarını kopyala
+            # Copy test files to load balancer
             lb_static_root = '/tmp/lb_static_www'
             self.load_balancer.cmd(f'mkdir -p {lb_static_root}')
             
-            dashboard_dir = f'{self.project_root}/dashboard'
-            dashboard_files = ["index.html", "simple_player.html", "enhanced_player.html", 
-                              "network_stats.html", "dash.all.debug.js"]
-            
+            # Copy dashboard files
+            dashboard_files = self.dashboard_creator.get_dashboard_files()
             for f_name in dashboard_files:
-                src_path = f'{dashboard_dir}/{f_name}'
+                src_path = os.path.join(test_dir, f_name)
                 if os.path.exists(src_path):
                     self.load_balancer.cmd(f'cp {src_path} {lb_static_root}/{f_name}')
+                    info(f'*** Copied test file: {f_name}\n')
                 else:
-                    info(f'*** WARNING: Dashboard file not found: {src_path}\n')
+                    info(f'*** WARNING: Test file not found: {src_path}\n')
             
-            # Load balancer script'ini kopyala ve başlat
-            self.load_balancer.cmd(f'cp {self.project_root}/enhanced_load_balancer.py /tmp/enhanced_load_balancer.py')
+            # Copy and start load balancer script
+            lb_script_path = os.path.join(self.project_root, 'enhanced_load_balancer.py')
+            self.load_balancer.cmd(f'cp {lb_script_path} /tmp/enhanced_load_balancer.py')
             
-            # Varsa eski load balancer sürecini sonlandır
+            # Kill any existing load balancer process
             self.load_balancer.cmd('pkill -f "python3 /tmp/enhanced_load_balancer.py" || true')
             
-            # Yeni load balancer'ı başlat
-            self.load_balancer.cmd('python3 /tmp/enhanced_load_balancer.py > /tmp/lb_stdout.log 2>&1 &')
+            # Update load balancer configuration with server information from JSON
+            servers_config = []
+            for idx, server in enumerate(self.topology['servers']):
+                # Extract server IP without subnet mask
+                server_ip = server['ip'].split('/')[0]
+                # Assign weights: first 4 servers get higher weights
+                weight = 4 if idx == 0 else 3 if idx < 4 else 2 if idx < 7 else 1
+                servers_config.append({
+                    'address': server_ip,
+                    'port': 8000,
+                    'weight': weight
+                })
             
-            # Load balancer'ın başladığını kontrol et
+            # Write server configuration to JSON file
+            config_data = {"servers": servers_config}
+            config_json = json.dumps(config_data, indent=2)
+            self.load_balancer.cmd(f'echo \'{config_json}\' > /tmp/lb_config.json')
+            
+            info(f'*** Load balancer configured with {len(servers_config)} servers\n')
+            for i, server in enumerate(servers_config):
+                info(f'***   Server {i+1}: {server["address"]}:{server["port"]} (weight: {server["weight"]})\n')
+            
+            # Start load balancer with config file
+            self.load_balancer.cmd('python3 /tmp/enhanced_load_balancer.py -c /tmp/lb_config.json > /tmp/lb_stdout.log 2>&1 &')
+            
+            # Wait a moment for load balancer to start
             time.sleep(2)
+            
+            # Check if load balancer started
             pid = self.load_balancer.cmd('pgrep -f "python3 /tmp/enhanced_load_balancer.py"')
             if pid.strip():
                 info(f'*** Load balancer started successfully (PID: {pid.strip()})\n')
             else:
-                info('*** WARNING: Load balancer may not have started properly\n')
-                
+                info(f'*** WARNING: Load balancer may not have started properly\n')
+            
         except Exception as e:
             info(f'*** Error setting up load balancer: {str(e)}\n')
-            traceback.print_exc()
-
-    def _create_dashboard_files(self):
-        """DASH dashboard dosyalarını oluştur"""
-        dashboard_dir = f'{self.project_root}/dashboard'
-        os.makedirs(dashboard_dir, exist_ok=True)
-        
-        files_to_create = {
-            "index.html": """<!DOCTYPE html>
-<html>
-<head>
-    <title>Enhanced DASH Streaming Dashboard</title>
-    <style>
-        body { font-family: Arial, sans-serif; margin: 0; padding: 20px; line-height: 1.6; }
-        h1 { color: #2c3e50; }
-        .container { max-width: 1000px; margin: 0 auto; }
-        .card { border: 1px solid #ddd; padding: 15px; margin-bottom: 20px; border-radius: 4px; }
-        button { background-color: #3498db; color: white; border: none; padding: 8px 12px; 
-                cursor: pointer; border-radius: 4px; }
-        button:hover { background-color: #2980b9; }
-        pre { background-color: #f8f9fa; padding: 10px; border-radius: 4px; overflow: auto; }
-    </style>
-</head>
-<body>
-    <div class="container">
-        <h1>Enhanced DASH Video Streaming Dashboard</h1>
-        
-        <div class="card">
-            <h2>Available Players</h2>
-            <p><a href="/simple_player.html">🎬 Simple DASH Player</a> - Basic video player</p>
-            <p><a href="/enhanced_player.html">🎬 Enhanced DASH Player</a> - Advanced streaming metrics</p>
-        </div>
-
-        <div class="card">
-            <h2>Network Information</h2>
-            <p><a href="/network_stats.html">📊 Network Statistics</a> - View load balancer status</p>
-        </div>
-        
-        <div class="card">
-            <h2>Available MPD Endpoints (Load Balanced)</h2>
-            <ul>
-                <li><a href="/video/bbb_30fps.mpd" target="_blank">Big Buck Bunny MPD</a> - Main stream</li>
-            </ul>
-        </div>
-
-        <div class="card">
-            <h2>Test CORS and Content-Type Headers</h2>
-            <button onclick="testHeaders()">Test Headers</button>
-            <div id="headerResults"></div>
-        </div>
-    </div>
-
-    <script>
-    async function testHeaders() {
-        const results = document.getElementById('headerResults');
-        results.innerHTML = '<p>Testing headers...</p>';
-        
-        try {
-            const response = await fetch('/video/bbb_30fps.mpd');
-            const headers = [];
-            for (let [key, value] of response.headers.entries()) {
-                headers.push(`${key}: ${value}`);
-            }
-            
-            const contentType = response.headers.get('content-type');
-            const cors = response.headers.get('access-control-allow-origin');
-            
-            results.innerHTML = `
-                <h3>Response Headers:</h3>
-                <p><strong>Content-Type:</strong> ${contentType || 'Not found'} 
-                   ${contentType === 'application/dash+xml' ? '✅' : '❌ Should be application/dash+xml'}</p>
-                <p><strong>CORS:</strong> ${cors || 'Not found'} 
-                   ${cors === '*' ? '✅' : '❌ Not properly set'}</p>
-                <h4>All Headers:</h4>
-                <pre>${headers.join('\n')}</pre>
-            `;
-        } catch(e) {
-            results.innerHTML = `<p>Error: ${e.message}</p>`;
-        }
-    }
-    </script>
-</body>
-</html>""",
-            
-            "simple_player.html": """<!DOCTYPE html>
-<html>
-<head>
-    <title>Simple DASH Player</title>
-    <script src="https://cdn.dashjs.org/latest/dash.all.min.js"></script>
-    <style>
-        body { font-family: Arial, sans-serif; margin: 0; padding: 20px; }
-        .container { max-width: 800px; margin: 0 auto; }
-        .player-container { margin: 20px 0; }
-        button { background-color: #3498db; color: white; border: none; padding: 8px 12px; 
-                cursor: pointer; margin-right: 10px; border-radius: 4px; }
-        button:hover { background-color: #2980b9; }
-        pre { background-color: #f8f9fa; padding: 10px; border-radius: 4px; overflow: auto; }
-    </style>
-</head>
-<body>
-    <div class="container">
-        <h1>Simple DASH Player</h1>
-        <p><a href="/">← Back to Dashboard</a></p>
-        
-        <div class="player-container">
-            <video id="videoPlayer" controls width="720" height="400"></video>
-        </div>
-        
-        <div>
-            <button onclick="loadVideo()">Load Video</button>
-            <button onclick="testHeaders()">Test Headers</button>
-        </div>
-        
-        <div id="testResult"></div>
-    </div>
-    
-    <script>
-    let player = null;
-    
-    function loadVideo() {
-        try {
-            if (player) {
-                player.destroy();
-            }
-            
-            player = dashjs.MediaPlayer().create();
-            const video = document.getElementById('videoPlayer');
-            const mpd_url = '/video/bbb_30fps.mpd';
-            
-            player.initialize(video, mpd_url, true);
-            
-            // Add event listeners
-            player.on(dashjs.MediaPlayer.events.STREAM_INITIALIZED, function() {
-                document.getElementById('testResult').innerHTML += '<p>✅ Stream initialized successfully!</p>';
-            });
-            
-            player.on(dashjs.MediaPlayer.events.ERROR, function(e) {
-                document.getElementById('testResult').innerHTML += 
-                    `<p>❌ Player error: ${JSON.stringify(e)}</p>`;
-            });
-            
-            document.getElementById('testResult').innerHTML = '<p>🔄 Loading video...</p>';
-            
-        } catch(e) {
-            document.getElementById('testResult').innerHTML = `<p>❌ Error: ${e.message}</p>`;
-        }
-    }
-    
-    async function testHeaders() {
-        const result = document.getElementById('testResult');
-        try {
-            const response = await fetch('/video/bbb_30fps.mpd');
-            const contentType = response.headers.get('content-type');
-            const cors = response.headers.get('access-control-allow-origin');
-            
-            result.innerHTML = `
-                <h3>Header Test Results:</h3>
-                <p><strong>Status:</strong> ${response.status} ${response.statusText}</p>
-                <p><strong>Content-Type:</strong> ${contentType || 'Not found'} 
-                   ${contentType === 'application/dash+xml' ? '✅' : '❌'}</p>
-                <p><strong>CORS:</strong> ${cors || 'Not found'} 
-                   ${cors === '*' ? '✅' : '❌'}</p>
-            `;
-                              
-            if (contentType === 'application/dash+xml' && cors === '*') {
-                result.innerHTML += '<p>✅ All headers are correct! Try loading the video.</p>';
-                
-                // MPD içeriğini göster
-                const text = await response.text();
-                result.innerHTML += `
-                    <h4>MPD Content Preview:</h4>
-                    <pre>${text.substring(0, 300)}...</pre>
-                `;
-            } else {
-                result.innerHTML += '<p>❌ Headers need fixing before video will work.</p>';
-            }
-        } catch(e) {
-            result.innerHTML = `<p>❌ Error: ${e.message}</p>`;
-        }
-    }
-    
-    // Sayfa yüklendiğinde header testini otomatik çalıştır
-    window.onload = function() {
-        testHeaders();
-    }
-    </script>
-</body>
-</html>""",
-            
-            "enhanced_player.html": """<!DOCTYPE html>
-<html>
-<head>
-    <title>Enhanced DASH Player</title>
-    <script src="https://cdn.dashjs.org/latest/dash.all.min.js"></script>
-    <style>
-        body { font-family: Arial, sans-serif; margin: 0; padding: 20px; }
-        .container { max-width: 960px; margin: 0 auto; }
-        .player-container { margin: 20px 0; }
-        .stats-panel { background-color: #f8f9fa; border: 1px solid #ddd; border-radius: 4px; 
-                      padding: 15px; margin-top: 20px; }
-        .stat-row { display: flex; margin-bottom: 10px; }
-        .stat-label { font-weight: bold; width: 200px; }
-        .stat-value { flex-grow: 1; }
-        .quality-switch { margin-top: 15px; }
-        button { background-color: #3498db; color: white; border: none; padding: 8px 12px; 
-                cursor: pointer; margin-right: 10px; border-radius: 4px; }
-        button:hover { background-color: #2980b9; }
-        select { padding: 8px; border-radius: 4px; border: 1px solid #ddd; }
-    </style>
-</head>
-<body>
-    <div class="container">
-        <h1>Enhanced DASH Player</h1>
-        <p><a href="/">← Back to Dashboard</a></p>
-        
-        <div class="player-container">
-            <video id="videoPlayer" controls width="854" height="480"></video>
-        </div>
-        
-        <div class="quality-switch">
-            <label for="qualitySelect">Quality: </label>
-            <select id="qualitySelect" onchange="switchQuality()">
-                <option value="auto">Auto</option>
-                <!-- Options will be populated dynamically -->
-            </select>
-            <button onclick="toggleStats()">Toggle Stats</button>
-        </div>
-        
-        <div id="statsPanel" class="stats-panel">
-            <h3>Playback Statistics</h3>
-            <div class="stat-row">
-                <span class="stat-label">Status:</span>
-                <span class="stat-value" id="status">Initializing...</span>
-            </div>
-            <div class="stat-row">
-                <span class="stat-label">Current Bitrate:</span>
-                <span class="stat-value" id="bitrate">-</span>
-            </div>
-            <div class="stat-row">
-                <span class="stat-label">Current Resolution:</span>
-                <span class="stat-value" id="resolution">-</span>
-            </div>
-            <div class="stat-row">
-                <span class="stat-label">Buffer Length:</span>
-                <span class="stat-value" id="bufferLength">-</span>
-            </div>
-            <div class="stat-row">
-                <span class="stat-label">Dropped Frames:</span>
-                <span class="stat-value" id="droppedFrames">-</span>
-            </div>
-            <div class="stat-row">
-                <span class="stat-label">Network Activity:</span>
-                <span class="stat-value" id="networkActivity">-</span>
-            </div>
-            <div class="stat-row">
-                <span class="stat-label">CORS Status:</span>
-                <span class="stat-value" id="corsStatus">Checking...</span>
-            </div>
-        </div>
-    </div>
-    
-    <script>
-    let player = null;
-    let statsInterval = null;
-    
-    // Sayfa yüklendiğinde oynatıcıyı başlat
-    window.onload = function() {
-        initializePlayer();
-        checkCORS();
-    };
-    
-    function initializePlayer() {
-        player = dashjs.MediaPlayer().create();
-        const video = document.getElementById('videoPlayer');
-        const mpd_url = '/video/bbb_30fps.mpd';
-        
-        player.initialize(video, mpd_url, true);
-        player.updateSettings({
-            'debug': { 
-                'logLevel': dashjs.Debug.LOG_LEVEL_INFO 
-            },
-            'streaming': {
-                'abr': {
-                    'autoSwitchBitrate': { 'video': true }
-                }
-            }
-        });
-        
-        // Event listeners
-        player.on(dashjs.MediaPlayer.events.STREAM_INITIALIZED, onStreamInitialized);
-        player.on(dashjs.MediaPlayer.events.ERROR, onPlayerError);
-        player.on(dashjs.MediaPlayer.events.QUALITY_CHANGE_RENDERED, updateQualityInfo);
-        player.on(dashjs.MediaPlayer.events.PLAYBACK_STARTED, startStatsUpdate);
-        
-        document.getElementById('status').textContent = 'Loading stream...';
-    }
-    
-    function onStreamInitialized() {
-        document.getElementById('status').textContent = 'Stream initialized';
-        
-        // Populate quality options
-        const qualities = player.getBitrateInfoListFor("video");
-        const select = document.getElementById('qualitySelect');
-        
-        // Clear existing options
-        while (select.options.length > 1) {
-            select.remove(1);
-        }
-        
-        // Add available qualities
-        qualities.forEach((q, idx) => {
-            const option = document.createElement('option');
-            option.value = idx;
-            option.text = `${q.width}x${q.height} (${Math.round(q.bitrate/1000)} kbps)`;
-            select.add(option);
-        });
-    }
-    
-    function onPlayerError(e) {
-        document.getElementById('status').textContent = `Error: ${e.error.message}`;
-    }
-    
-    function switchQuality() {
-        const value = document.getElementById('qualitySelect').value;
-        if (value === 'auto') {
-            player.updateSettings({
-                'streaming': {
-                    'abr': {
-                        'autoSwitchBitrate': { 'video': true }
-                    }
-                }
-            });
-            document.getElementById('status').textContent = 'Switched to automatic quality selection';
-        } else {
-            const idx = parseInt(value);
-            player.updateSettings({
-                'streaming': {
-                    'abr': {
-                        'autoSwitchBitrate': { 'video': false }
-                    }
-                }
-            });
-            player.setQualityFor("video", idx);
-            document.getElementById('status').textContent = 'Switched to manual quality selection';
-        }
-    }
-    
-    function updateQualityInfo() {
-        if (!player) return;
-        
-        const quality = player.getQualityFor("video");
-        const bitrates = player.getBitrateInfoListFor("video");
-        
-        if (bitrates && bitrates[quality]) {
-            const q = bitrates[quality];
-            document.getElementById('bitrate').textContent = `${Math.round(q.bitrate/1000)} kbps`;
-            document.getElementById('resolution').textContent = `${q.width}x${q.height}`;
-        }
-    }
-    
-    function startStatsUpdate() {
-        if (statsInterval) {
-            clearInterval(statsInterval);
-        }
-        
-        statsInterval = setInterval(updateStats, 1000);
-    }
-    
-    function updateStats() {
-        if (!player) return;
-        
-        // Update buffer length
-        const bufferLevel = player.getBufferLength("video");
-        document.getElementById('bufferLength').textContent = bufferLevel ? 
-            `${bufferLevel.toFixed(1)} seconds` : 'Unknown';
-        
-        // Update dropped frames
-        const metrics = player.getMetricsFor("video");
-        if (metrics) {
-            const dropped = dashjs.MetricsReporting.getDroppedFramesMetrics(metrics);
-            if (dropped) {
-                document.getElementById('droppedFrames').textContent = 
-                    `${dropped.droppedFrames} (${(dropped.droppedFrames/dropped.totalFrames*100).toFixed(1)}%)`;
-            }
-        }
-        
-        // Update network activity - very basic implementation
-        const httpRequests = player.getActiveStream()?.getRequests() || [];
-        const activeRequests = httpRequests.filter(r => r.status === 'open').length;
-        document.getElementById('networkActivity').textContent = 
-            activeRequests > 0 ? `Active requests: ${activeRequests}` : 'Idle';
-    }
-    
-    function checkCORS() {
-        fetch('/video/bbb_30fps.mpd')
-            .then(response => {
-                const corsHeader = response.headers.get('access-control-allow-origin');
-                if (corsHeader === '*') {
-                    document.getElementById('corsStatus').textContent = '✅ CORS Enabled';
-                } else {
-                    document.getElementById('corsStatus').textContent = 
-                        '❌ CORS Issue: ' + (corsHeader || 'Header missing');
-                }
-            })
-            .catch(e => {
-                document.getElementById('corsStatus').textContent = `❌ Error: ${e.message}`;
-            });
-    }
-    
-    function toggleStats() {
-        const panel = document.getElementById('statsPanel');
-        panel.style.display = panel.style.display === 'none' ? 'block' : 'none';
-    }
-    </script>
-</body>
-</html>""",
-            
-            "network_stats.html": """<!DOCTYPE html>
-<html>
-<head>
-    <title>Network Statistics</title>
-    <style>
-        body { font-family: Arial, sans-serif; margin: 0; padding: 20px; }
-        .container { max-width: 1000px; margin: 0 auto; }
-        .card { border: 1px solid #ddd; border-radius: 4px; margin-bottom: 20px; padding: 15px; }
-        table { width: 100%; border-collapse: collapse; }
-        table, th, td { border: 1px solid #ddd; }
-        th, td { padding: 10px; text-align: left; }
-        th { background-color: #f2f2f2; }
-        button { background-color: #3498db; color: white; border: none; padding: 8px 12px; 
-                cursor: pointer; margin-right: 10px; border-radius: 4px; }
-        button:hover { background-color: #2980b9; }
-        pre { background-color: #f8f9fa; padding: 10px; border-radius: 4px; overflow: auto; }
-        .success { color: green; }
-        .error { color: red; }
-        .loading { color: blue; }
-    </style>
-</head>
-<body>
-    <div class="container">
-        <h1>Network Statistics Dashboard</h1>
-        <p><a href="/">← Back to Main Dashboard</a></p>
-        
-        <div class="card">
-            <h2>Load Balancer Status</h2>
-            <p><strong>Endpoint:</strong> <code>http://10.0.0.100:8000/</code></p>
-            <p><strong>CORS:</strong> Enabled on Load Balancer</p>
-            <p><strong>Content Type Override:</strong> Yes for MPD and video files</p>
-            <p><strong>HEAD Method Support:</strong> Yes</p>
-        </div>
-        
-        <div class="card">
-            <h2>Server Configuration</h2>
-            <table id="serverTable">
-                <tr>
-                    <th>Server</th>
-                    <th>IP Address</th>
-                    <th>Status</th>
-                    <th>Response Time</th>
-                </tr>
-                <tr>
-                    <td>Load Balancer</td>
-                    <td>10.0.0.100:8000</td>
-                    <td id="lb-status">Checking...</td>
-                    <td id="lb-time">-</td>
-                </tr>
-                <tr>
-                    <td>Server 1</td>
-                    <td>10.0.0.101:8000</td>
-                    <td id="s1-status">Checking...</td>
-                    <td id="s1-time">-</td>
-                </tr>
-                <tr>
-                    <td>Server 2</td>
-                    <td>10.0.0.102:8000</td>
-                    <td id="s2-status">Checking...</td>
-                    <td id="s2-time">-</td>
-                </tr>
-                <tr>
-                    <td>Server 3</td>
-                    <td>10.0.0.103:8000</td>
-                    <td id="s3-status">Checking...</td>
-                    <td id="s3-time">-</td>
-                </tr>
-                <tr>
-                    <td>Server 4</td>
-                    <td>10.0.0.104:8000</td>
-                    <td id="s4-status">Checking...</td>
-                    <td id="s4-time">-</td>
-                </tr>
-                <tr>
-                    <td>Server 5</td>
-                    <td>10.0.0.105:8000</td>
-                    <td id="s5-status">Checking...</td>
-                    <td id="s5-time">-</td>
-                </tr>
-            </table>
-            <p><button onclick="checkAllServers()">Refresh Server Status</button></p>
-        </div>
-        
-        <div class="card">
-            <h2>Header Validation</h2>
-            <button onclick="validateHeaders()">Test DASH Headers</button>
-            <div id="validationResults"></div>
-        </div>
-        
-        <div class="card">
-            <h2>Load Balancer Distribution Test</h2>
-            <p>This test will make multiple requests to see if the load balancer distributes them across servers.</p>
-            <button onclick="testLoadBalancing()">Run Load Balancing Test</button>
-            <div id="lbTestResults"></div>
-        </div>
-    </div>
-    
-    <script>
-    // When page loads, check server status
-    window.onload = function() {
-        checkAllServers();
-    };
-    
-    function checkServer(url, serverName) {
-        const statusId = `${serverName}-status`;
-        const timeId = `${serverName}-time`;
-        
-        document.getElementById(statusId).textContent = 'Testing...';
-        document.getElementById(statusId).className = 'loading';
-        
-        const startTime = performance.now();
-        
-        fetch(url, { method: 'HEAD' })
-            .then(response => {
-                const endTime = performance.now();
-                const responseTime = (endTime - startTime).toFixed(0);
-                
-                document.getElementById(statusId).textContent = 'Online ✓';
-                document.getElementById(statusId).className = 'success';
-                document.getElementById(timeId).textContent = `${responseTime} ms`;
-            })
-            .catch(error => {
-                document.getElementById(statusId).textContent = `Error: ${error.message}`;
-                document.getElementById(statusId).className = 'error';
-                document.getElementById(timeId).textContent = '-';
-            });
-    }
-    
-    function checkAllServers() {
-        // Check load balancer
-        checkServer('/', 'lb');
-        
-        // We can't directly check backend servers from browser due to same-origin policy
-        // In a real environment, you'd make these requests from the load balancer
-        document.getElementById('s1-status').textContent = 'Hidden (Backend)';
-        document.getElementById('s2-status').textContent = 'Hidden (Backend)';
-        document.getElementById('s3-status').textContent = 'Hidden (Backend)';
-        document.getElementById('s4-status').textContent = 'Hidden (Backend)';
-        document.getElementById('s5-status').textContent = 'Hidden (Backend)';
-    }
-    
-    async function validateHeaders() {
-        const results = document.getElementById('validationResults');
-        results.innerHTML = '<p class="loading">Validating headers...</p>';
-        
-        try {
-            // Test MPD file
-            const mpdResponse = await fetch('/video/bbb_30fps.mpd');
-            const mpdContentType = mpdResponse.headers.get('content-type');
-            const mpdCors = mpdResponse.headers.get('access-control-allow-origin');
-            
-            // Test video segment
-            const segmentResponse = await fetch('/video/bbb_30fps_480x270_600k/bbb_30fps_480x270_600k_0.m4v', 
-                { method: 'HEAD' });
-            const segmentContentType = segmentResponse.headers.get('content-type');
-            const segmentCors = segmentResponse.headers.get('access-control-allow-origin');
-            
-            results.innerHTML = `
-                <h3>Header Validation Results</h3>
-                <table>
-                    <tr>
-                        <th>File Type</th>
-                        <th>Content-Type</th>
-                        <th>Expected Value</th>
-                        <th>CORS Header</th>
-                        <th>Status</th>
-                    </tr>
-                    <tr>
-                        <td>MPD</td>
-                        <td>${mpdContentType || 'Not found'}</td>
-                        <td>application/dash+xml</td>
-                        <td>${mpdCors || 'Not found'}</td>
-                        <td>${(mpdContentType === 'application/dash+xml' && mpdCors === '*') ? 
-                              '<span class="success">✓ OK</span>' : 
-                              '<span class="error">❌ Failed</span>'}</td>
-                    </tr>
-                    <tr>
-                        <td>Video Segment</td>
-                        <td>${segmentContentType || 'Not found'}</td>
-                        <td>video/mp4</td>
-                        <td>${segmentCors || 'Not found'}</td>
-                        <td>${(segmentContentType === 'video/mp4' && segmentCors === '*') ? 
-                              '<span class="success">✓ OK</span>' : 
-                              '<span class="error">❌ Failed</span>'}</td>
-                    </tr>
-                </table>
-            `;
-        } catch(e) {
-            results.innerHTML = `<p class="error">Error during validation: ${e.message}</p>`;
-        }
-    }
-    
-    async function testLoadBalancing() {
-        const results = document.getElementById('lbTestResults');
-        results.innerHTML = '<p class="loading">Testing load balancer distribution...</p>';
-        
-        const responses = [];
-        
-        try {
-            for(let i = 0; i < 10; i++) {
-                const startTime = performance.now();
-                const response = await fetch(`/?test=${i}&_=${Date.now()}`);
-                const endTime = performance.now();
-                
-                responses.push({
-                    requestNum: i + 1,
-                    status: response.status,
-                    time: (endTime - startTime).toFixed(0)
-                });
-                
-                // Add a small delay between requests
-                await new Promise(resolve => setTimeout(resolve, 100));
-            }
-            
-            // Show results
-            let resultsHtml = `
-                <h3>Load Balancer Test Results</h3>
-                <p>10 requests made to test distribution</p>
-                <table>
-                    <tr>
-                        <th>Request #</th>
-                        <th>Status</th>
-                        <th>Response Time</th>
-                    </tr>
-            `;
-            
-            responses.forEach(r => {
-                resultsHtml += `
-                    <tr>
-                        <td>Request ${r.requestNum}</td>
-                        <td>${r.status === 200 ? 
-                             '<span class="success">200 OK</span>' : 
-                             `<span class="error">${r.status}</span>`}</td>
-                        <td>${r.time} ms</td>
-                    </tr>
-                `;
-            });
-            
-            resultsHtml += '</table>';
-            results.innerHTML = resultsHtml;
-            
-        } catch(e) {
-            results.innerHTML = `<p class="error">Error during load balancer test: ${e.message}</p>`;
-        }
-    }
-    </script>
-</body>
-</html>""",
-            
-            "dash.all.debug.js": "// Bu dosya dashboard'da CDN üzerinden yükleniyor"
-        }
-        
-        for filename, content in files_to_create.items():
-            filepath = os.path.join(dashboard_dir, filename)
-            with open(filepath, 'w') as f:
-                f.write(content)
-
-    def start(self):
-        """Start the network"""
-        try:
-            info('*** Building Y-network topology\n')
-            self.build()
-            
-            info('*** Starting network\n')
-            self.net.start()
-            
-            info('*** Configuring network components\n')
-            self.configure()
-            
-            info('*** Network details:\n')
-            dumpNodeConnections(self.net.hosts)
-            
-            info('\n*** Testing connectivity\n')
-            self.net.pingAll()
-            
-            info('\n*** Network is ready!\n')
-            return self.net
-            
-        except Exception as e:
-            info(f'*** Error starting network: {str(e)}\n')
             traceback.print_exc()
             if self.net:
                 info('*** Stopping network due to error\n')
                 self.net.stop()
-            return None
     
     def cli(self):
         """Start the Mininet CLI"""
         if self.net:
             info('\n*** Running CLI\n')
-            info('*** Access DASH content at: http://10.0.0.100:8000/\n')
-            info('*** MPD file: http://10.0.0.100:8000/video/bbb_30fps.mpd\n')
+            info('*** Load Balancer: http://10.0.0.100:8000/\n')
             info('*** Test commands:\n')
-            info('***   h1 curl -I http://10.0.0.100:8000/video/bbb_30fps.mpd\n')
-            info('***   h1 wget -q -O - http://10.0.0.100:8000/video/bbb_30fps.mpd | head -20\n')
-            info('***   h1 curl -I http://10.0.0.100:8000/video/bbb_30fps_480x270_600k/bbb_30fps_480x270_600k_0.m4v\n')
+            info('***   lb curl -I http://localhost:8000/\n')
+            info('***   lb python3 /tmp/lb_static_www/test_load_balancer.py\n')
+            info('***   server1 curl -I http://10.0.0.100:8000/\n')
+            info('***   pingall\n')
             try:
                 CLI(self.net)
             except Exception as e:
                 info(f'*** Error in CLI: {str(e)}\n')
                 traceback.print_exc()
-    
+
+    def run_external_test(self):
+        """Run load balancer test from external script"""
+        try:
+            info('*** Running external load balancer test...\n')
+            success = self.dashboard_creator.run_load_balancer_test(num_requests=10)
+            
+            if success:
+                info('*** External test: ✅ PASSED\n')
+            else:
+                info('*** External test: ❌ FAILED\n')
+                
+            return success
+            
+        except Exception as e:
+            info(f'*** External test error: {str(e)}\n')
+            return False
+
     def stop(self):
         """Stop the network"""
         if self.net:
@@ -1008,17 +412,149 @@ class EnhancedStreamingNetwork:
                 self.load_balancer.cmd('pkill -f "python3 /tmp/enhanced_load_balancer.py" || true')
             
             for i, server in enumerate(self.servers):
-                server.cmd(f'pkill -f "python3 /tmp/enhanced_server_{i+1}.py" || true')
+                server.cmd(f'pkill -f "python3 /tmp/video_server_{i+1}.py" || true')
                 
             self.net.stop()
             info('*** Network stopped\n')
+    
+    def start(self):
+        """Start the network"""
+        try:
+            # Build the network
+            self.build()
+            
+            # Start the network
+            info('*** Starting network\n')
+            self.net.start()
+            
+            # Configure components
+            info('*** Configuring network components\n')
+            self.configure()
+            
+            info('*** Network is running\n')
+            return self.net
+            
+        except Exception as e:
+            info(f'*** Error starting network: {str(e)}\n')
+            traceback.print_exc()
+            if self.net:
+                self.net.stop()
+            return None
+
+    def visualTopology(self, json_file):
+        """
+        Reads a network topology from a specified JSON file and visualizes it.
+
+        Args:
+            json_file (str): Path to the JSON file to be visualized.
+        """
+        # --- Renk eşlemeleri: Düğüm türlerine göre çizimde renk verilecek ---
+        node_colors = {
+            "switch": "gold",
+            "server": "green",
+            "load_balancer": "orange",
+            "nat": "red",
+            "other": "gray"
+        }
+
+        G = nx.Graph()  # Boş bir grafik başlat
+
+        try:
+            with open(json_file, 'r', encoding='utf-8') as f:
+                data = json.load(f)
+            print(f"Successfully loaded topology data from '{json_file}'.")
+
+            # --- Switch'leri düğüm olarak ekle ---
+            for sw in data.get("switches", []):
+                G.add_node(sw, type="switch")
+
+            # --- Sunucuları düğüm olarak ekle (dict formatında geliyor) ---
+            for server in data.get("servers", []):
+                G.add_node(server["name"], type="server")
+
+            # --- Load balancer varsa ekle ---
+            lb = data.get("load_balancer")
+            if lb:
+                G.add_node(lb["name"], type="load_balancer")
+
+            # --- NAT varsa ekle ---
+            nat = data.get("nat")
+            if nat:
+                G.add_node(nat["name"], type="nat")
+
+            # --- Linkleri ekle: liste içinde [source, target] olarak veriliyor ---
+            for link in data.get("links", []):
+                if isinstance(link, list) and len(link) == 2:
+                    G.add_edge(link[0], link[1])
+                else:
+                    print(f"Warning: Invalid link format: {link}")
+
+        except FileNotFoundError:
+            print(f"Error: File '{json_file}' not found. Please check the file path.")
+            return
+        except json.JSONDecodeError as e:
+            print(f"Error: Invalid or corrupted JSON file. Details: {e}")
+            return
+        except Exception as e:
+            print(f"Error: An unexpected error occurred while reading the JSON file or creating the graph: {e}")
+            return
+
+        if not G.nodes:
+            print("Warning: No nodes were found in the JSON file or nodes could not be processed correctly.")
+            return
+
+        # --- Her düğümün türüne göre rengini belirle ---
+        colorX = [
+            node_colors.get(data.get("type", "other"), "gray")
+            for _, data in G.nodes(data=True)
+        ]
+
+        # --- Grafiği çiz ---
+        plt.figure(figsize=(12, 10))
+        plt.title('Airtel Network Topology', loc='center', fontsize=20, fontweight='bold', color='black', fontstyle='italic')
+
+        pos = nx.spring_layout(G, k=0.15, iterations=50)
+
+        nx.draw(G, pos,
+                node_color=colorX,
+                with_labels=True,
+                node_size=2500,
+                font_size=9,
+                font_weight='bold',
+                edge_color='gray',
+                width=1.5,
+                alpha=0.8,
+                font_color='black'
+            )
+
+        # --- Açıklama kutusu (legend) ---
+        legend_elements = [
+            Line2D([0], [0], marker='o', color='w', label='Switch', markerfacecolor=node_colors["switch"], markersize=12),
+            Line2D([0], [0], marker='o', color='w', label='Server', markerfacecolor=node_colors["server"], markersize=12),
+            Line2D([0], [0], marker='o', color='w', label='Load Balancer', markerfacecolor=node_colors["load_balancer"], markersize=12),
+            Line2D([0], [0], marker='o', color='w', label='NAT', markerfacecolor=node_colors["nat"], markersize=12)
+        ]
+
+        if "gray" in colorX:
+            legend_elements.append(Line2D([0], [0], marker='o', color='w', label='Other/Undefined',
+                                        markerfacecolor='gray', markersize=12))
+
+        plt.legend(handles=legend_elements, loc='upper left', bbox_to_anchor=(1, 1),
+                title="Node Types", frameon=False)
+
+        file_name = os.path.basename(json_file)
+        file_name_without_ext = os.path.splitext(file_name)[0]
+
+        plt.tight_layout(rect=[0, 0, 0.9, 1])
+        plt.savefig("topologies/" + file_name_without_ext + ".png")
 
 if __name__ == '__main__':
-    parser = argparse.ArgumentParser(description='Start enhanced DASH video streaming network topology')
+    parser = argparse.ArgumentParser(description='Start server-only DASH video streaming network')
     parser.add_argument('--debug', action='store_true', help='Enable debug logging')
     parser.add_argument('--servers', type=int, default=5, help='Number of streaming servers (1-5, default: 5)')
     parser.add_argument('--clean', action='store_true', help='Clean up before starting (default: True)', default=True)
     parser.add_argument('--controller', default='127.0.0.1:6653', help='Controller IP:port (default: 127.0.0.1:6653)')
+    parser.add_argument('--topology', default='network_topology.json', help='JSON topology file (default: network_topology.json)')
     args = parser.parse_args()
 
     if args.debug:
@@ -1026,7 +562,7 @@ if __name__ == '__main__':
     else:
         setLogLevel('info')
 
-    info('*** Enhanced Video Streaming Network\n')
+    info('*** Server-Only Video Streaming Network\n')
     
     # Clean up before starting
     if args.clean:
@@ -1041,9 +577,9 @@ if __name__ == '__main__':
         controller_port = 6653
     
     network = EnhancedStreamingNetwork(
+        topology_file=args.topology,
         controller_ip=controller_ip, 
-        controller_port=controller_port, 
-        server_count=args.servers
+        controller_port=controller_port
     )
     
     try:
@@ -1059,4 +595,4 @@ if __name__ == '__main__':
         if 'network' in locals():
             network.stop()
         # Run one final cleanup to ensure everything is removed
-        EnhancedStreamingNetwork.cleanup()        
+        EnhancedStreamingNetwork.cleanup()
