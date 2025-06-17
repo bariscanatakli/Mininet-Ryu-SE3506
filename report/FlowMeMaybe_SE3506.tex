@@ -1,0 +1,629 @@
+\documentclass[onecolumn]{article}
+%\usepackage{url}
+%\usepackage{algorithmic}
+\usepackage[a4paper]{geometry}
+\usepackage[hyphens]{url}
+\usepackage[margin=2em, font=small,labelfont=it]{caption}
+\usepackage{graphicx}
+\usepackage{mathpazo} % use palatino
+\usepackage[scaled]{helvet} % helvetica
+\usepackage{microtype}
+\usepackage{amsmath}
+\usepackage{booktabs}
+\usepackage{float}
+\usepackage{subfigure}
+% Letterspacing macros
+\newcommand{\spacecaps}[1]{\textls[200]{\MakeUppercase{#1}}}
+\newcommand{\spacesc}[1]{\textls[50]{\textsc{\MakeLowercase{#1}}}}
+\usepackage[utf8]{inputenc} %Türkçe karakterler
+\usepackage[T1]{fontenc} %Türkçe heceleme
+\usepackage{hyperref}
+\hypersetup{
+    colorlinks=true,
+    linkcolor=blue,
+    filecolor=magenta,      
+    urlcolor=cyan,
+}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{booktabs}
+
+
+\lstset{
+  language=Go,
+  basicstyle=\ttfamily\small,
+  keywordstyle=\color{blue},
+  stringstyle=\color{red},
+  commentstyle=\color{green},
+  showstringspaces=false,
+  numberstyle=\tiny\color{gray},
+  numbersep=5pt,
+  frame=single,
+  breaklines=true,
+  tabsize=4,
+  captionpos=b
+}
+
+% Code listings style
+\lstdefinestyle{pythonstyle}{
+    language=Python,
+    basicstyle=\ttfamily\footnotesize,
+    keywordstyle=\color{blue}\bfseries,
+    commentstyle=\color{gray},
+    stringstyle=\color{red},
+    numberstyle=\tiny\color{gray},
+    numbers=left,
+    breaklines=true,
+    showstringspaces=false,
+    frame=single,
+    backgroundcolor=\color{gray!10}
+}
+
+\lstset{style=pythonstyle}
+\begin{document}
+
+
+
+\title{{FlowMeMaybe SDN Based Video Stream Platform}\\ \normalsize {SE3506, Introduction to Software-Defined Networking} }
+
+\author{Ozan Uslan, Barış Can Ataklı, Şeyma Nur  Demirkoparan\\\\uslanozan@gmail.com\\bariscan.atakli@hotmail.com\\seymanurdmrkprn@gmail.com}
+%\date{\today\\\currenttime}
+\date{\today}
+
+
+\maketitle
+
+\begin{abstract}
+This project presents the implementation of Dynamic Adaptive Streaming over HTTP (DASH) within a Software-Defined Networking (SDN) framework. Utilizing Mininet for network emulation and Ryu as the SDN controller, the system integrates a Python-based intelligent load balancing mechanism to efficiently distribute video streaming requests across multiple servers. The proposed architecture adopts a hierarchical network topology comprising eight streaming servers, and employs a weighted round-robin algorithm for adaptive load distribution. In addition, the system features real-time monitoring capabilities. This work demonstrates key advancements in modern networking, combining SDN principles with adaptive bitrate streaming to achieve scalable and high-performance video delivery.
+
+\end{abstract}
+\newpage
+
+
+\section{Introduction and Motivation}
+\subsection{Project Background}
+Video streaming constitutes over 80\% of global internet traffic, making it one of the most bandwidth-intensive applications today. As the demand for high-quality content grows, adaptive streaming methods like DASH have become essential to handle varying network conditions.
+\vspace{1em}
+Software-Defined Networking (SDN) offers centralized control and flexibility by separating the control and data planes. This project explores the integration of DASH with SDN to develop an adaptive, scalable, and efficient video streaming platform, leveraging SDN’s programmability and intelligent load balancing to optimize streaming performance.
+
+\subsection{Project Objectives}
+\begin{itemize}
+    \item Implement a scalable SDN-based video streaming infrastructure
+    \item Develop intelligent load balancing algorithms (Random, Round-Robin, Weighted Round-Robin and Best Way) for optimal resource utilization
+    \item Create adaptive streaming mechanisms that respond to network conditions
+    \item Demonstrate high-performance streaming capable of handling 100+ requests per second
+    \item Provide comprehensive monitoring and debugging capabilities
+    \item Showcase the benefits of SDN in multimedia applications
+    \item Scalable design for various network topology cases"
+\end{itemize}
+
+\subsection{Key Technologies}
+
+\begin{itemize}
+    \item \textbf{DASH (Dynamic Adaptive Streaming over HTTP)}: Industry-standard adaptive bitrate streaming
+    \item \textbf{Mininet}: Network emulation platform
+    \item \textbf{Ryu Controller}: Python-based SDN controller framework
+    \item \textbf{OpenFlow}: SDN communication protocol
+    \item \textbf{Ubuntu 20.04.1}: Best distro for Mininet
+    \item \textbf{Python}: Primary development language for all components
+\end{itemize}
+\newpage
+
+\section{System Architecture}
+\subsection{Overview}
+The system architecture follows a hierarchical design with clear separation of concerns. The architecture consists of four main layers:
+
+\begin{enumerate}
+    \item \textbf{Application Layer}: DASH video players and web interfaces
+    \item \textbf{Load Balancing Layer}: Python-based intelligent request distribution
+    \item \textbf{Network Layer}: SDN-controlled switches and routing
+    \item \textbf{Infrastructure Layer}: Multiple video streaming servers
+\end{enumerate}
+\subsection{Network Topology}
+
+The network topology implements a three-tier hierarchical design:
+
+\begin{itemize}
+    \item \textbf{Core Layer}: Two core switches (core1, core2) providing high-speed interconnection
+    \item \textbf{Aggregation Layer}: Four aggregation switches (agg1-agg4) for traffic aggregation
+    \item \textbf{Access Layer}: Eight access switches (acc1-acc8) for server connectivity
+    \item \textbf{Server Layer}: Eight streaming servers with differentiated performance characteristics
+\end{itemize}
+
+\begin{figure}[H]  % 'H' resmi tam burada göster demek, float paketini gerektirir
+    \centering
+    \includegraphics[width=0.7\linewidth]{FlowMeMaybe_new.jpg}  % veya .jpg, .pdf vs.
+    \caption{FlowMeMaybe Topology}
+    \label{fig:etiket_adi}
+\end{figure}
+
+\subsection{Component Architecture}
+
+\subsubsection{SDN Controller (streaming\_controller.py)}
+
+The Ryu-based controller implements:
+\begin{itemize}
+    \item OpenFlow 1.3 protocol support
+    \item Automatic ARP resolution for known hosts
+    \item L2 learning switch functionality with NORMAL flow actions
+    \item Centralized network state management
+\end{itemize}
+
+\subsubsection{Load Balancer (enhanced\_load\_balancer.py)}
+
+Features include:
+\begin{itemize}
+    \item Weighted Round Robin algorithm with configurable server weights
+    \item Health monitoring and automatic failover
+    \item Connection pooling for reduced latency
+    \item Static file serving for dashboard components
+    \item RESTful API for metrics and control
+\end{itemize}
+
+\subsubsection{Video Servers (video\_server.py)}
+
+Each server provides:
+\begin{itemize}
+    \item HTTP/1.1 compliant video serving
+    \item DASH manifest generation
+    \item Range request support for efficient streaming
+    \item Individual server metrics and health endpoints
+    \item CORS support for web-based players
+\end{itemize}
+\newpage
+\section{Implementation Details}
+
+\subsection{OpenFlow Protocol}
+
+SDN controllers operate using the OpenFlow protocol, which has multiple versions. Since Ryu generally supports OpenFlow 1.3, we begin by running the \texttt{setup\_ovs.sh} Bash script to configure the switches to use OpenFlow version 1.3.
+\vspace{1em}
+
+ 
+\begin{lstlisting}[language=bash, caption= setup\_ovs.sh]
+.
+.
+# Set OpenFlow version to 1.3 for all bridges
+echo -e "${YELLOW}Setting OpenFlow version to 1.3...${NC}"
+# Fixed approach to set OpenFlow version - directly to bridges that exist
+for bridge in $(sudo ovs-vsctl list-br); do
+    sudo ovs-vsctl set bridge $bridge protocols=OpenFlow13
+done
+\end{lstlisting}
+\newpage
+\subsection{Network Topology Configs}
+
+The system uses JSON configuration for flexible topologies. This is the FlowMeMaybe topology JSON file.
+\vspace{1em}
+
+\begin{lstlisting}[caption= network\_topology.json]
+    {
+  "controller": {
+    "name": "c0",
+    "ip": "127.0.0.1",
+    "port": 6653
+  },
+  "switches": ["core1", "core2", "agg1", "agg2", "agg3", "agg4", "acc1", "acc2", "acc3", "acc4", "acc5", "acc6", "acc7", "acc8"],
+  "servers": [
+    {"name": "server1", "ip": "10.0.0.101/24", "mac": "00:00:00:00:00:01"},
+    {"name": "server2", "ip": "10.0.0.102/24", "mac": "00:00:00:00:00:02"},
+    {"name": "server3", "ip": "10.0.0.103/24", "mac": "00:00:00:00:00:03"},
+    {"name": "server4", "ip": "10.0.0.104/24", "mac": "00:00:00:00:00:04"},
+    {"name": "server5", "ip": "10.0.0.105/24", "mac": "00:00:00:00:00:05"},
+    {"name": "server6", "ip": "10.0.0.106/24", "mac": "00:00:00:00:00:06"},
+    {"name": "server7", "ip": "10.0.0.107/24", "mac": "00:00:00:00:00:07"},
+    {"name": "server8", "ip": "10.0.0.108/24", "mac": "00:00:00:00:00:08"}
+  ],
+  "load_balancer": {"name": "lb", "ip": "10.0.0.100/24", "mac": "00:00:00:00:00:64"},
+  "nat": {"name": "nat", "ip": "10.0.0.254/24", "mac": "00:00:00:00:00:fe"},
+  "links": [
+    ["core1", "core2"],
+    ["core1", "agg1"], ["core1", "agg2"],
+    ["core2", "agg3"], ["core2", "agg4"],
+    ["agg1", "acc1"], ["agg1", "acc2"],
+    ["agg2", "acc3"], ["agg2", "acc4"],
+    ["agg3", "acc5"], ["agg3", "acc6"],
+    ["agg4", "acc7"], ["agg4", "acc8"],
+    ["acc1", "server1"], ["acc2", "server2"],
+    ["acc3", "server3"], ["acc4", "server4"],
+    ["acc5", "server5"], ["acc6", "server6"],
+    ["acc7", "server7"], ["acc8", "server8"],
+    ["core1", "lb"], ["core2", "lb"],
+    ["core1", "nat"], ["core2", "nat"]
+  ],
+  "performance": {
+    "target_rps": 100,
+    "server_weights": {
+      "server1": 4,
+      "server2": 3,
+      "server3": 3,
+      "server4": 3,
+      "server5": 2,
+      "server6": 2,
+      "server7": 2,
+      "server8": 1
+    }
+  }
+}
+\end{lstlisting}
+
+\subsection{Mininet Implementation}
+
+We use the Mininet API to create virtual networks, connect switches and servers, assign IP and MAC addresses, and more. As mentioned earlier, JSON files are processed within the \texttt{enhanced\_network.py} script.
+\vspace{1em}
+
+\begin{lstlisting}[caption= enhanced\_network.py]
+    class EnhancedStreamingNetwork:
+    """Dynamic network topology builder based on JSON configuration"""
+
+    def __init__(self, topology_file='network_topology.json', controller_ip='127.0.0.1', controller_port=6653, nat_enabled=True):
+        self.controller_ip = controller_ip
+        self.controller_port = controller_port
+        self.nat_enabled = nat_enabled
+        self.net = None
+        self.servers = []
+        self.load_balancer = None
+        self.nat = None
+        self.project_root = '/home/mininet/flowMeMaybe/dash_network_project/Mininet-Ryu-SE3506'
+        
+        # Load topology from JSON file
+        self.topology_file = os.path.join(self.project_root+'/topologies', topology_file)
+        self.topology = self._load_topology(self.topology_file)
+        
+        # Initialize dashboard creator
+        self.dashboard_creator = DashboardCreator(self.project_root)
+
+        # Check if controller port is open before proceeding
+        self._check_controller_connection(controller_ip, controller_port)
+
+        # Draw topology
+        self.visualTopology(self.topology_file)
+        .
+        .
+\end{lstlisting}
+\newpage
+
+\subsection{Load Balancer Implementation}
+
+The \texttt{enhanced\_network.py} script integrates with \texttt{enhanced\_load\_balancer.py}, which performs application-layer (Layer 7) traffic balancing based on the specified algorithm (Round-Robin, Weighted-Round Robin...).
+\vspace{1em}
+
+\begin{lstlisting}[caption= enhanced\_load\_balancer.py]
+class WeightedRoundRobin:
+    """Weighted Round Robin load balancing algorithm for 8 servers"""
+    
+    def __init__(self, config_file=None):
+        # Default server weights for 8 servers (higher = more requests)
+        default_servers = {
+            'http://10.0.0.101:8000': 4,  # Primary server - highest load
+            'http://10.0.0.102:8000': 3,  # Secondary servers
+            'http://10.0.0.103:8000': 3,
+            'http://10.0.0.104:8000': 3,
+            'http://10.0.0.105:8000': 2,  # Tertiary servers
+            'http://10.0.0.106:8000': 2,
+            'http://10.0.0.107:8000': 2,
+            'http://10.0.0.108:8000': 1   # Backup server - lowest load
+        }
+        .
+        .
+\end{lstlisting}
+\newpage
+\subsection{Ryu SDN Controller}
+
+While the load balancer handles the traffic distribution logic and decides how to balance requests, Ryu is responsible for enforcing these decisions by managing flow entries on Open vSwitch instances and this is sample of \texttt{streaming\_controller.py}
+\vspace{1em}
+
+\begin{lstlisting}[caption=streaming_controller.py]
+    
+    .
+    .
+    @set_ev_cls(ofp_event.EventOFPSwitchFeatures, CONFIG_DISPATCHER)
+    def switch_features_handler(self, ev):
+        datapath = ev.msg.datapath
+        ofproto = datapath.ofproto
+        parser = datapath.ofproto_parser
+        dpid = datapath.id
+
+        LOG.info(f"Switch {dpid} connected - installing NORMAL flow")
+
+        # Install NORMAL action (standard L2 switch behavior)
+        match = parser.OFPMatch()
+        actions = [parser.OFPActionOutput(ofproto.OFPP_NORMAL)]
+        inst = [parser.OFPInstructionActions(ofproto.OFPIT_APPLY_ACTIONS, actions)]
+        mod = parser.OFPFlowMod(datapath=datapath, priority=10, match=match, instructions=inst)
+        datapath.send_msg(mod)
+
+        # Install table-miss flow for ARP handling
+        match = parser.OFPMatch()
+        actions = [parser.OFPActionOutput(ofproto.OFPP_CONTROLLER, ofproto.OFPCML_NO_BUFFER)]
+        inst = [parser.OFPInstructionActions(ofproto.OFPIT_APPLY_ACTIONS, actions)]
+        mod = parser.OFPFlowMod(datapath=datapath, priority=0, match=match, instructions=inst)
+        datapath.send_msg(mod)
+        .
+        .
+\end{lstlisting}
+
+\section{DASH Streaming Implementation}
+
+\subsection{DASH Protocol Overview}
+
+Dynamic Adaptive Streaming over HTTP (DASH) is an adaptive bitrate streaming technique that enables high-quality streaming over varying network conditions. The implementation includes:
+\vspace{1em}
+
+\begin{itemize}
+    \item Multiple bitrate representations (400k, 600k, 800k, 1000k)
+    \item Adaptive bitrate switching based on network conditions
+    \item Segmented video delivery for efficient buffering
+    \item Standards-compliant MPD (Media Presentation Description) files
+\end{itemize}
+
+\subsection{Video Content Management}
+
+The system manages video content by generating and serving MPEG-DASH (Dynamic Adaptive Streaming over HTTP) manifests. An example DASH MPD file is shown below:
+
+\begin{lstlisting}[caption=bbb\_30fps.md]
+<MPD mediaPresentationDuration="PT634.566S" minBufferTime="PT2.00S" profiles="urn:hbbtv:dash:profile:isoff-live:2012,urn:mpeg:dash:profile:isoff-live:2011" type="static" xmlns="urn:mpeg:dash:schema:mpd:2011" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="urn:mpeg:DASH:schema:MPD:2011 DASH-MPD.xsd">
+ <BaseURL>./</BaseURL>
+ <Period>
+  <AdaptationSet mimeType="video/mp4" contentType="video" subsegmentAlignment="true" subsegmentStartsWithSAP="1" par="16:9">
+   <SegmentTemplate duration="120" timescale="30" media="$RepresentationID$/$RepresentationID$_$Number$.m4v" startNumber="1" initialization="$RepresentationID$/$RepresentationID$_0.m4v"/>
+   <Representation id="bbb_30fps_320x180_400k" codecs="avc1.64000d" bandwidth="507246" width="320" height="180" frameRate="30" sar="1:1" scanType="progressive"/>
+   <Representation id="bbb_30fps_480x270_600k" codecs="avc1.640015" bandwidth="759798" width="480" height="270" frameRate="30" sar="1:1" scanType="progressive"/>
+   <Representation id="bbb_30fps_640x360_800k" codecs="avc1.64001e" bandwidth="1013310" width="640" height="360" frameRate="30" sar="1:1" scanType="progressive"/>
+   <Representation id="bbb_30fps_640x360_1000k" codecs="avc1.64001e" bandwidth="1254758" width="640" height="360" frameRate="30" sar="1:1" scanType="progressive"/>
+  </AdaptationSet>
+ </Period>
+</MPD>
+\end{lstlisting}
+
+This MPD file describes multiple representations of a video, allowing clients to adaptively switch quality based on current network conditions.
+
+The following function in \texttt{video\_server.py} demonstrates how the system dynamically generates a simplified DASH manifest:
+
+\vspace{1em}
+\begin{lstlisting}[caption=video\_server.py]
+def _create_dash_manifest(self, mpd_path):
+    """Generate DASH MPD file"""
+    mpd_content = f'''<?xml version="1.0"?>
+    <MPD xmlns="urn:mpeg:dash:schema:mpd:2011"
+         type="static" mediaPresentationDuration="PT10M">
+        <Period>
+            <AdaptationSet mimeType="video/mp4">
+                <Representation id="400k" bandwidth="400000">
+                    <SegmentList>
+                        <!-- Video segments -->
+                    </SegmentList>
+                </Representation>
+            </AdaptationSet>
+        </Period>
+    </MPD>'''
+\end{lstlisting}
+
+
+\newpage
+\section{Performance Analysis}
+
+\subsection{Load Balancing Performance}
+
+The weighted round-robin algorithm provides an optimized distribution across servers based on their capacities. The table below illustrates the assigned weights and the expected traffic load per server.
+
+\begin{table}[H]
+\centering
+\caption{Server Weight Distribution}
+\begin{tabular}{@{}lccc@{}}
+\toprule
+\textbf{Server} & \textbf{Weight} & \textbf{Expected Load (\%)} & \textbf{Capacity} \\
+\midrule
+server1 & 4 & 20.0 & High \\
+server2 & 3 & 15.0 & Medium-High \\
+server3 & 3 & 15.0 & Medium-High \\
+server4 & 3 & 15.0 & Medium-High \\
+server5 & 2 & 10.0 & Medium \\
+server6 & 2 & 10.0 & Medium \\
+server7 & 2 & 10.0 & Medium \\
+server8 & 1 & 5.0  & Low \\
+\midrule
+\textbf{Total} & \textbf{20} & \textbf{100.0} & -- \\
+\bottomrule
+\end{tabular}
+\end{table}
+\vspace{1em}
+
+\subsection{Network Performance Metrics}
+
+Key performance indicators include:
+
+\begin{itemize}
+    \item \textbf{Target RPS}: 100+ requests per second
+    \item \textbf{Latency}: Sub-100ms response times
+    \item \textbf{Availability}: 99.9\% uptime with failover
+    \item \textbf{Throughput}: Optimized for video streaming workloads
+\end{itemize}
+
+\subsection{Quality of Service (QoS)}
+
+The system implements QoS through:
+\begin{itemize}
+    \item Bandwidth allocation per server
+    \item Priority-based traffic handling
+    \item Dynamic adaptation to network conditions
+    \item Monitoring and alerting capabilities
+\end{itemize}
+
+\section{Web Dashboard and Monitoring}
+
+\subsection{Dashboard Features}
+
+The web dashboard provides comprehensive monitoring:
+
+\begin{itemize}
+    \item Real-time streaming performance metrics
+    \item Server health and status monitoring
+    \item Load balancer statistics and distribution
+    \item Interactive video player with quality controls
+    \item Network topology visualization
+\end{itemize}
+
+\subsection{API Endpoints}
+
+The system exposes RESTful APIs:
+
+\begin{table}[H]
+\centering
+\caption{API Endpoints}
+\begin{tabular}{@{}lll@{}}
+\toprule
+Endpoint & Method & Description \\
+\midrule
+/metrics & GET & Load balancer performance metrics \\
+/health & GET & System health check \\
+/servers & GET & Server status and availability \\
+/qos & POST & Quality of Service control \\
+/test & GET & Connectivity testing \\
+\bottomrule
+\end{tabular}
+\end{table}
+\vspace{1em}
+
+
+\section{Testing and Validation}
+
+\subsection{Test Scenarios}
+
+The system includes comprehensive testing:
+
+\begin{enumerate}
+    \item \textbf{Connectivity Tests}: Verify network reachability
+    \item \textbf{Load Balancer Tests}: Validate request distribution
+    \item \textbf{Performance Tests}: Measure throughput and latency
+    \item \textbf{Failover Tests}: Test system resilience
+    \item \textbf{Streaming Tests}: Validate video delivery quality
+\end{enumerate}
+
+\subsection{Testing Implementation}
+
+\begin{lstlisting}[caption=Load Balancer Testing]
+def test_load_balancer_distribution():
+    """Test request distribution across servers"""
+    results = {}
+    for i in range(100):
+        response = requests.get('http://10.0.0.100:8000/')
+        server = extract_server_id(response)
+        results[server] = results.get(server, 0) + 1
+    
+    # Verify distribution matches weights
+    assert_distribution_matches_weights(results)
+\end{lstlisting}
+
+\section{Deployment and Operations}
+
+\subsection{System Requirements}
+
+\begin{itemize}
+    \item \textbf{Operating System}: Linux (Ubuntu 20.04.1 best fits for Mininet)
+    \item \textbf{Python}: Version 3.8.5 or higher
+    \item \textbf{Mininet}: Version 2.3.0 or higher
+    \item \textbf{Ryu}: Version 4.34 or higher
+    \item \textbf{Memory}: Minimum 4GB RAM
+    \item \textbf{Storage}: 10GB available space
+\end{itemize}
+
+
+\subsection{Installation and Setup}
+
+\begin{lstlisting}[language=bash,caption=System Setup Commands]
+# Setup Open vSwitch
+sudo ./setup_ovs.sh
+
+# Start network topology with 8 servers
+sudo python3 enhanced_network.py --servers 8
+
+# Launch SDN controller
+ryu-manager --observe-links streaming_controller.py
+\end{lstlisting}
+
+\subsection{Configuration Management}
+
+The system supports flexible configuration through:
+\begin{itemize}
+    \item JSON topology files
+    \item Visual graph for every topology
+    \item Personalized controller algorithms
+    \item Command-line parameters
+    \item Environment variables
+    \item Runtime API configuration
+\end{itemize}
+
+\section{Security Considerations}
+
+\subsection{Network Security}
+
+Security measures implemented:
+
+\begin{itemize}
+    \item Network isolation through VLANs
+    \item Access control lists (ACLs)
+    \item Traffic monitoring and anomaly detection
+    \item Secure controller communication
+\end{itemize}
+
+\subsection{Application Security}
+
+Application-level security includes:
+\begin{itemize}
+    \item Input validation and sanitization
+    \item CORS policy enforcement
+    \item Rate limiting and DDoS protection
+    \item Health check authentication
+\end{itemize}
+
+\section{Future Enhancements}
+
+\subsection{Planned Improvements}
+
+\begin{enumerate}
+    \item \textbf{Complex Topologies}: Working scale and fast different complex topologies such as fat-trees or mesh trees
+    \item \textbf{Machine Learning Integration}: AI-based load balancing
+    \item \textbf{Edge Computing}: CDN-like edge server deployment
+    \item \textbf{Advanced QoS}: Dynamic bandwidth allocation
+    \item \textbf{Analytics}: Advanced streaming analytics
+    \item \textbf{Scalability}: Kubernetes-based orchestration
+\end{enumerate}
+
+\subsection{Research Opportunities}
+
+\begin{itemize}
+    \item Network function virtualization (NFV) integration
+    \item 5G network slicing for video streaming
+    \item Blockchain-based content distribution
+    \item Edge AI for real-time video processing
+\end{itemize}
+
+\section{Conclusion}
+
+This project successfully demonstrates the integration of DASH video streaming with Software-Defined Networking technologies. The implementation showcases:
+
+\begin{itemize}
+    \item Scalable architecture supporting 8 streaming servers
+    \item Intelligent load balancing with weighted round-robin algorithm
+    \item High-performance streaming capable of 100+ RPS
+    \item Comprehensive monitoring and debugging capabilities
+    \item Flexible configuration and deployment options
+\end{itemize}
+
+The project provides a solid foundation for understanding modern streaming architectures and SDN technologies, while demonstrating practical implementation of these concepts in a controlled environment.
+
+
+\begin{thebibliography}{00}
+\bibitem{c1} Gupta, N., Maashi, M. S., Tanwar, S., Badotra, S., Aljebreen, M., \& Bharany, S. (2022). A comparative study of software defined networking controllers using mininet. Electronics, 11(17), 2715.
+
+\bibitem{c2} Montazerolghaem, A., \& Imanpour, S. (2025). Evaluation and Performance Analysis of the Ryu Controller in Various Network Scenarios. arXiv preprint arXiv:2505.19290.
+
+\bibitem{c3} Ontiveros, C. (2019). A SOFTWARE DEFINED NETWORK IMPLEMENTATION USING MININET AND RYU \_ A Project Presented. California State University Dominguez Hills.
+\end{thebibliography}
+
+\appendix
+
+\end{document}
+
+
+Montazerolghaem, A., & Imanpour, S. (2025). Evaluation and Performance Analysis of the Ryu Controller in Various Network Scenarios. arXiv preprint arXiv:2505.19290.

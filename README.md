@@ -1,32 +1,14 @@
-# DASH Video Streaming in SDN Environment
+# FlowMeMaybe - DASH Video Streaming in SDN Environment
 
 This project demonstrates Dynamic Adaptive Streaming over HTTP (DASH) in a Software-Defined Network (SDN) environment using Mininet and Ryu controller. The implementation features a hierarchical network topology with Python-based load balancing for distributing video streaming requests across multiple servers.
 
-## Architecture Overview
-
-The project builds a scalable network topology with:
-
-- **5 client hosts** (h1-h5) for simulating multiple users
-- **Python-based load balancer** (lb) with round-robin distribution
-- **Configurable streaming servers** (server1-server5, default: 3 active)
-- **Hierarchical switch topology** with core and edge switches
-- **Ryu SDN controller** for network management
-- **NAT gateway** for external access with port forwarding
-
 ## Network Topology
 
-![Topology](assets/FlowMeMaybe.jpg)
+![Topology](assets/FlowMeMaybe_new.jpg)
 
 
 ## Features
 
-- **Dynamic Load Balancing**: Python-based load balancer with round-robin algorithm
-- **Scalable Architecture**: Support for 1-5 streaming servers (configurable)
-- **DASH Streaming**: Adaptive bitrate streaming with Big Buck Bunny content
-- **Web Dashboard**: Integrated dashboard with multiple player interfaces
-- **Network Monitoring**: Real-time statistics and health checking
-- **SDN Integration**: Ryu controller for advanced network features
-- **Testing Suite**: Comprehensive connectivity and load balancer testing
 
 ## Quick Start
 
@@ -48,33 +30,20 @@ The project builds a scalable network topology with:
 2. **Run the demo:**
    ```bash
    # Basic demo with 3 servers
-   ./run_demo.sh
-   
-   # Custom configuration
-   ./run_demo.sh --servers 5 --debug
-   ```
+   sudo ./setup_ovs.sh 
 
+   # Default 8
+   sudo python3 enhanced_network.py --servers 8
+
+   # Look at the controller_scripts for more script
+   ryu-manager --observe-links controller_scripts/streaming_controller.py 
+
+   
 3. **Access the dashboard:**
    - From host machine: `http://<VM_IP>:8000/`
    - From Mininet CLI: `h1 curl http://10.0.0.100:8000/`
 
-## Testing and Verification
 
-### In Mininet CLI
-
-```bash
-# Test load balancer distribution
-mininet> h1 python3 ./test_load_balancer.py
-
-# Basic connectivity check  
-mininet> h1 python3 ./test_connectivity.py
-
-# Server health check
-mininet> h1 sh ./check_servers.sh
-
-# Manual load balancer test
-mininet> h1 for i in $(seq 1 6); do wget -qO - http://10.0.0.100:8000/?req=$i | grep "Server"; done
-```
 
 ### Available Interfaces
 
@@ -84,43 +53,78 @@ mininet> h1 for i in $(seq 1 6); do wget -qO - http://10.0.0.100:8000/?req=$i | 
 - **Network Stats**: `http://10.0.0.100:8000/network_stats.html`
 - **Direct Servers**: `http://10.0.0.101:8000/` (server1), etc.
 
-## Configuration Options
 
-### Command Line Arguments
-
-```bash
-./run_demo.sh [OPTIONS]
-  --debug          Enable debug logging
-  --servers COUNT  Number of active servers (1-5, default: 3)
-```
-
-### Python Script Arguments
-
-```bash
-sudo python3 ./network_topology.py [OPTIONS]
-  --debug          Enable debug logging  
-  --servers COUNT  Number of streaming servers
-```
 
 ## Project Structure
 
 ```
-Mininet-Ryu-SE3506/
-├── network_topology.py       # Main network topology (consolidated)
-├── ryu_controller.py         # SDN controller implementation
-├── run_demo.sh              # Demo launcher script
-├── dashboard/               # Web interface files
-│   ├── index.html          # Main dashboard
-│   ├── simple_player.html  # Basic DASH player
-│   ├── enhanced_player.html # Advanced player
-│   ├── network_stats.html  # Network monitoring
-│   └── dash.all.debug.js   # DASH.js library
-├── test_load_balancer.py    # Load balancer testing
-├── test_connectivity.py     # Network connectivity tests
-├── check_servers.sh         # Server health check
-├── fix_servers_direct.sh    # Server repair script
-├── outputs/                 # Log files directory
-└── README.md               # This documentation
+Mininet-Ryu-SE350/
+├── assets/
+│   ├── FlowMeMaybe.jpg
+│   ├── FlowMeMaybe.png
+│   ├── FlowMeMaybe.svg
+│   ├── FlowMeMaybe_new.jpg
+│   ├── FlowMeMaybe_new.png
+│   └── FlowMeMaybe_new.svg
+│
+├── bbb_30fps/
+│   ├── bbb_30fps.mpd
+│   ├── bbb_30fps_320x180_400k/
+│   ├── bbb_30fps_480x270_600k/
+│   ├── bbb_30fps_640x360_800k/
+│   └── bbb_30fps_640x360_1000k/
+│
+├── controller_scripts/
+│   ├── streaming_controller.py
+│   ├── best_way.py
+│   ├── random.py
+│   ├── round_robin.py
+│   └── weighted_round_robin.py
+│
+├── dashboard/
+│   ├── index.html
+│   ├── dashplayer.html
+│   ├── enhanced_player.html
+│   ├── network_stats.html
+│   ├── simple_player.html
+│   ├── dash.all.debug.js
+│   └── test_load_balancer.py
+├── outputs/
+│   ├── http_server.log
+│   ├── network_output.log
+│   ├── random_lb.log
+│   └── ryu_controller.log
+│
+├── report/
+│   ├── FlowMeMaybe_SE3506.pdf
+│   └── FlowMeMaybe_SE3506.tex
+│
+├── topologies/
+│   ├── network_topology.json
+│   ├── demo_topology.json
+│   ├── mesh_topology.json
+│   └── network_topology.png
+│
+├── utils/
+│   ├── exceptions.py
+│   ├── __init__.py
+│   ├── logger.py
+│   └── validators.py
+│
+├── .gitignore
+├── README.md
+├── CONTRIBUTING.md    
+├── LICENSE
+├── requirements.txt
+├── enhanced_load_balancer.py
+├── enhanced_network.py
+├── dashboard_creator.py
+├── dashplayer.html
+├── favicon.ico
+├── instructions.txt
+├── setup_ovs.sh
+├── test_connectivity.py
+└── video_server.py
 ```
 
 ## Load Balancing Details
@@ -150,18 +154,6 @@ The Python-based load balancer provides:
 3. **Video content missing**: Verify `/home/mininet/flowMeMaybe/dash_network_project/Mininet-Ryu-SE3506/bbb_30fps` exists
 4. **Controller connection issues**: Check `outputs/ryu_controller.log`
 
-### Debug Commands
-
-```bash
-# Check load balancer logs
-mininet> lb cat /tmp/loadbalancer_debug.log
-
-# Verify server processes
-mininet> server1 ps aux | grep http.server
-
-# Test direct server access
-mininet> h1 wget -qO - http://10.0.0.101:8000/
-```
 
 ## Development Notes
 
@@ -170,6 +162,27 @@ mininet> h1 wget -qO - http://10.0.0.101:8000/
 - Each server serves identical content from unique document roots
 - Dashboard files are automatically created if missing
 - All components support graceful startup and shutdown
+
+## Future Enhancements
+
+* **Complex Topologies:** Scaling and efficient operation with various complex topologies such as fat-trees or mesh.
+* **Machine Learning Integration:** AI-based load balancing algorithms.
+* **Edge Computing:** CDN-like edge server deployment.
+* **Advanced QoS:** Dynamic bandwidth allocation.
+* **Analytics:** Advanced streaming analytics.
+* **Scalability:** Kubernetes-based orchestration.
+* **Network Function Virtualization (NFV) Integration:**
+* **5G Network Slicing:** Integration for video streaming.
+* **Blockchain-based Content Distribution:**
+* **Edge AI for Real-time Video Processing:**
+
+
+## Contact
+
+* **Ozan Uslan:** [uslanozan@gmail.com](mailto:uslanozan@gmail.com)
+* **Barış Can Ataklı:** [bariscan.atakli@hotmail.com](mailto:bariscan.atakli@hotmail.com)
+* **Şeyma Nur Demirkoparan:** [seymanurdmrkprn@gmail.com](mailto:seymanurdmrkprn@gmail.com)
+
 
 ## License
 

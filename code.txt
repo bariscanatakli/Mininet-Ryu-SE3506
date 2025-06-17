@@ -1,3 +1,0 @@
-sudo ./setup_ovs.sh 
-sudo python3 enhanced_network.py --servers 8
-ryu-manager --observe-links streaming_controller.py 

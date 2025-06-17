@@ -511,7 +511,7 @@ class EnhancedStreamingNetwork:
 
         # --- Grafiği çiz ---
         plt.figure(figsize=(12, 10))
-        plt.title('Airtel Network Topology', loc='center', fontsize=20, fontweight='bold', color='black', fontstyle='italic')
+        plt.title('Network Topology', loc='center', fontsize=20, fontweight='bold', color='black', fontstyle='italic')
 
         pos = nx.spring_layout(G, k=0.15, iterations=50)
 
